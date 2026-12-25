@@ -396,6 +396,19 @@ describe("sessionStartReachesModel (#7222)", () => {
 const rec = (type: string, content = "") => JSON.stringify({ type, content });
 const ask = (text: string) => rec("USER_INPUT", `<USER_REQUEST>\n${text}\n</USER_REQUEST>`);
 
+describe("first-prompt sessionContext fallback", () => {
+  it("covers hook hosts whose SessionStart context does not reach the model", () => {
+    // Grok's SessionStart is deferred to its tool hook (with the pinned context intact), so it
+    // does not need this fallback. These three discard the SessionStart result entirely.
+    const fallback = ["antigravity-cli", "cursor-cli", "kimi-code"];
+    for (const name of HOOK_HARNESS_NAMES) {
+      expect(HOOK_HARNESSES[name].prompt.sessionContextOnFirstPrompt === true, name).toBe(
+        fallback.includes(name)
+      );
+    }
+  });
+});
+
 describe("antigravity PreInvocation prompt (#6944)", () => {
   // The record order agy 1.5.18 writes, read at each PreInvocation: the mid-turn follow-up lands
   // AFTER the hook that follows it, and tool records already sit behind it at the next one.

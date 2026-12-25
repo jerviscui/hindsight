@@ -55,6 +55,7 @@ import {
 } from "./session-cache";
 import { appendJournalTurn, journalPath } from "./turn-journal";
 import { resolveRecallTags } from "./retain-stamp";
+import { loadSessionContext, type SessionContextClient } from "./session-context";
 import { notesKey, startSync } from "./live-entry";
 import { commandHeaders } from "./header-command";
 
@@ -93,6 +94,11 @@ export interface HookSpec {
    *  limit, so the memories never reached the model. Unset (Grok, Kimi, Antigravity, Cursor): turn
    *  1's refresh is the model's only copy of the guide, so it stays. */
   sessionStartReachesModel?: boolean;
+  /** Hosts with no SessionStart context path can instead receive `sessionContext` on their first
+   *  user prompt. The prompt hook reads it once per session and injects it only on that turn,
+   *  independently of `autoInject`; hosts whose SessionStart already delivers it must leave this
+   *  unset to avoid a duplicate read. */
+  sessionContextOnFirstPrompt?: boolean;
   /** For a host that only hands a TOOL hook's context to the model (Grok Build, #5467): the
    *  turn's context is stashed for the session instead of emitted, and the next event this
    *  accepts (a tool hook routed to the same entry) delivers it once through `emit`. */
@@ -111,6 +117,10 @@ interface HookClient {
     opts?: { limit?: number; timeoutMs?: number }
   ): Promise<{ id: string; name: string; snippet: string }[]>;
   recallObservations(query: string, opts: { timeoutMs: number }): Promise<string[]>;
+  /** Used only by the first-prompt sessionContext fallback; optional so existing lightweight
+   *  clients in tests and non-context harnesses need no implementation. */
+  getPage?(pageId: string, opts?: { timeoutMs?: number }): Promise<unknown>;
+  getMentalModel?(id: string, opts?: { timeoutMs?: number }): Promise<unknown>;
   pagesSupported?: boolean;
   /** Recorded on reflect failures so the diag trail says which bank to look at server-side. */
   readonly bank?: string;
@@ -267,6 +277,10 @@ export async function buildHookOutput(args: {
   sessionStartReachesModel?: boolean;
   /** Paint the brand word in the notice — HookSpec.color. */
   color?: boolean;
+  /** HookSpec.sessionContextOnFirstPrompt: load pinned mental models/pages on this session's first
+   *  prompt. Unlike auto-inject this runs even with `autoInject: "none"` and never repeats on a
+   *  later prompt. */
+  sessionContextOnFirstPrompt?: boolean;
 }): Promise<HookOutput> {
   const { harness, prompt, cfg, client, cacheFile } = args;
   // What page search and recall search with: the first injectQueryMaxChars characters, counted in
@@ -281,6 +295,22 @@ export async function buildHookOutput(args: {
   const preambleOnFirstTurn =
     args.preambleOnFirstTurn === true ||
     (args.sessionStartReachesModel === true && cached.preambleDelivered === true);
+
+  // ── pinned sessionContext: first-prompt fallback for hosts without a model-facing
+  // SessionStart. Read once beside the auto-inject below (neither waits for the other) and
+  // delivered only on the turn it was read. `autoInject: "none"` still gets pinned context.
+  const contextClient =
+    typeof client.getPage === "function" && typeof client.getMentalModel === "function"
+      ? (client as SessionContextClient)
+      : undefined;
+  const readPinnedContext =
+    args.sessionContextOnFirstPrompt === true &&
+    cached.sessionContextRead !== true &&
+    cfg.sessionContext.length > 0 &&
+    contextClient !== undefined;
+  const pinnedContext = readPinnedContext
+    ? loadSessionContext(contextClient, cfg.sessionContext, harness)
+    : Promise.resolve("");
 
   // ── page roster (ids + titles only): refreshed on the cadence ────────
   // Started HERE, alongside the auto-inject below, which it does not depend on, and bounded by
@@ -429,15 +459,20 @@ export async function buildHookOutput(args: {
     }
   }
 
+  const pinned = await pinnedContext;
   writeSessionCache(cacheFile, {
     turns,
     reflectAnswer,
     reflectAttempts,
     injectedAtTurn: reflectRanThisTurn ? turns : cached.injectedAtTurn,
+    sessionContextRead: readPinnedContext ? true : cached.sessionContextRead,
     pages: { atTurn: stale ? turns : (cached.pages?.atTurn ?? turns), list: pages },
   } satisfies SessionCache);
 
   const blocks: string[] = [];
+  // Standing context pinned by the user goes before search results: it applies to the whole
+  // session, whether or not this turn's query matched it in memory.
+  if (pinned) blocks.push(pinned);
   // Hook-injected context lands in the USER MESSAGE and persists in the transcript — unlike a
   // system prompt, it accumulates. The memory block is injected only on a turn its source RAN —
   // never replayed: the turn-1 answer at a later turn reads as random noise once the session
@@ -609,6 +644,7 @@ export async function runHook(
     cacheFile,
     color: spec.color,
     sessionStartReachesModel: spec.sessionStartReachesModel,
+    sessionContextOnFirstPrompt: spec.sessionContextOnFirstPrompt,
   });
   // Mid-session heal: a bank with ZERO pages means the engine never built it (e.g. the session
   // predates the install, so no SessionStart and the first-prompt net already passed). Fire the

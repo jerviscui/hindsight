@@ -46,6 +46,7 @@ function makeClient(
     reflect: (query: string, opts: { budget?: string; timeoutMs: number }) => Promise<string>;
     listPages: (opts?: { timeoutMs?: number }) => Promise<unknown>;
     getPage: (pageId: string) => Promise<unknown>;
+    getMentalModel: (id: string) => Promise<unknown>;
     searchPages: (
       query: string,
       opts?: { limit?: number; timeoutMs?: number }
@@ -57,6 +58,7 @@ function makeClient(
     reflect: vi.fn(async () => "REFLECT_ANSWER"),
     listPages: vi.fn(async () => ({ items: [{ id: "p1", name: "Uploader guide" }] })),
     getPage: vi.fn(async () => ({ content: PAGE_CONTENT })),
+    getMentalModel: vi.fn(async () => ({ name: "Standing context", content: "PINNED_CONTEXT" })),
     searchPages: vi.fn(async () => [] as { id: string; name: string; snippet: string }[]),
     recallObservations: vi.fn(async () => [] as string[]),
     ...overrides,
@@ -125,6 +127,99 @@ describe("buildHookOutput", () => {
       const client = makeClient();
       for (const p of ["a", "b", "c"]) await turn(cfg, client, p);
       expect(client.reflect).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("first-prompt sessionContext fallback", () => {
+    const turn = (
+      cfg: ReturnType<typeof resolveConfig>,
+      client: ReturnType<typeof makeClient>,
+      prompt: string,
+      sessionContextOnFirstPrompt = true
+    ) =>
+      buildHookOutput({
+        harness: "antigravity-cli",
+        prompt,
+        cfg,
+        client,
+        cacheFile,
+        sessionContextOnFirstPrompt,
+      });
+
+    it("delivers pinned models and pages once even with autoInject none", async () => {
+      const cfg = resolveConfig({
+        autoInject: "none",
+        showHookNotices: false,
+        sessionContext: ["mental_model:rules", "page:guide"],
+      });
+      const client = makeClient({
+        getPage: vi.fn(async () => ({ name: "Page guide", body: "PINNED_PAGE_BODY" })),
+      });
+      const first = await turn(cfg, client, "first prompt");
+      const second = await turn(cfg, client, "follow-up");
+
+      expect(first.context).toContain("## Standing context\nPINNED_CONTEXT");
+      expect(first.context).toContain("## Page guide\nPINNED_PAGE_BODY");
+      expect(first.context?.indexOf("PINNED_CONTEXT")).toBeLessThan(
+        first.context?.indexOf("PINNED_PAGE_BODY") ?? -1
+      );
+      expect(second.context).not.toContain("PINNED_CONTEXT");
+      expect(client.getMentalModel).toHaveBeenCalledTimes(1);
+      expect(client.getPage).toHaveBeenCalledTimes(1);
+    });
+
+    it("runs independently beside recall, and only recall follows its cadence", async () => {
+      const cfg = resolveConfig({
+        autoInject: "recall",
+        autoInjectEveryTurns: 2,
+        showHookNotices: false,
+        sessionContext: ["mental_model:rules"],
+      });
+      const client = makeClient({ recallObservations: vi.fn(async () => ["RECALLED_FACT"]) });
+      const first = await turn(cfg, client, "topic one");
+      const second = await turn(cfg, client, "topic two");
+      const third = await turn(cfg, client, "topic three");
+
+      expect(first.context).toContain("PINNED_CONTEXT");
+      expect(first.context).toContain("RECALLED_FACT");
+      expect(first.context?.indexOf("PINNED_CONTEXT")).toBeLessThan(
+        first.context?.indexOf("RECALLED_FACT") ?? -1
+      );
+      expect(second.context ?? "").not.toContain("PINNED_CONTEXT");
+      expect(second.context ?? "").not.toContain("RECALLED_FACT");
+      expect(third.context).toContain("RECALLED_FACT");
+      expect(third.context).not.toContain("PINNED_CONTEXT");
+      expect(client.getMentalModel).toHaveBeenCalledTimes(1);
+      expect(client.recallObservations).toHaveBeenCalledTimes(2);
+    });
+
+    it("a failed pinned read leaves recall working and does not retry every prompt", async () => {
+      const cfg = resolveConfig({
+        autoInject: "recall",
+        sessionContext: ["mental_model:missing"],
+      });
+      const client = makeClient({
+        getMentalModel: vi.fn(async () => {
+          throw new Error("not found");
+        }),
+        recallObservations: vi.fn(async () => ["RECALLED_FACT"]),
+      });
+
+      const first = await turn(cfg, client, "first");
+      const second = await turn(cfg, client, "second");
+
+      expect(first.context).toContain("RECALLED_FACT");
+      expect(first.context).not.toContain("<hindsight_session_context>");
+      expect(second.context ?? "").not.toContain("<hindsight_session_context>");
+      expect(client.getMentalModel).toHaveBeenCalledTimes(1);
+      expect(client.recallObservations).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays opt-in so hosts with a model-facing SessionStart do not read twice", async () => {
+      const cfg = resolveConfig({ sessionContext: ["mental_model:rules"] });
+      const client = makeClient();
+      await turn(cfg, client, "first", false);
+      expect(client.getMentalModel).not.toHaveBeenCalled();
     });
   });
 

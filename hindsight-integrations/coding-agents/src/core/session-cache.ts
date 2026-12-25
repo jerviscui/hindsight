@@ -31,6 +31,10 @@ export interface SessionCache {
   /** This session's SessionStart handed the host the page preamble (tool guide included), so the
    *  prompt hook need not send it again on turn 1 — see HookSpec.sessionStartReachesModel. */
   preambleDelivered?: boolean;
+  /** The first-prompt sessionContext fallback has made its one read attempt this session.
+   *  Separate from the preamble marker: hosts can deliver the guide without a SessionStart that
+   *  carries sessionContext. */
+  sessionContextRead?: boolean;
   pages?: { atTurn: number; list: PageRef[] };
 }
 

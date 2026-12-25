@@ -207,6 +207,8 @@ const antigravityPrompt: HookSpec = {
 // `additional_context` from the model (forum.cursor.com/t/158452).
 const cursorPrompt: HookSpec = {
   harness: "cursor-cli",
+  // Cursor dropped SessionStart `additional_context`, so pinned context has to ride the prompt.
+  sessionContextOnFirstPrompt: true,
   parse: (ev) => ({
     prompt: (ev.prompt as string | undefined) ?? (ev.user_prompt as string | undefined),
     cwd: cursorCwd(ev),
@@ -434,7 +436,7 @@ export const HOOK_HARNESSES: Record<HookHarnessName, HookHarnessSpec> = {
       }),
       emit: () => ({}),
     },
-    prompt: antigravityPrompt,
+    prompt: { ...antigravityPrompt, sessionContextOnFirstPrompt: true },
     retain: {
       hostTimeoutSec: 30,
       harness: "antigravity-cli",
@@ -802,6 +804,8 @@ export const HOOK_HARNESSES: Record<HookHarnessName, HookHarnessSpec> = {
     },
     prompt: {
       harness: "kimi-code",
+      // Kimi drops SessionStart output, so pinned context has to ride the prompt.
+      sessionContextOnFirstPrompt: true,
       parse: (ev) => ({
         // A block array, not a string — the same shape as the wire log's `turn.prompt.input`.
         prompt: kimiPromptText(ev.prompt),

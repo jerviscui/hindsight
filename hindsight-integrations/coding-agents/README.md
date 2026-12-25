@@ -326,6 +326,15 @@ npx @vectorize-io/hindsight-coding-agents install agy
 
 Lifecycle hooks, MCP, and the `Hindsight · <bank>` status line.
 
+**Context compaction:** Antigravity does not currently expose a compaction event to this adapter, so
+the `sessionContext` fallback loads on the first user prompt and is not re-injected after a
+compaction. After Antigravity later supports a SessionStart or Compact Hook, the preferred fix is
+to wire `antigravity-hook.js` into that event and reuse the Codex path: call `resetSessionCache()`
+and let the next prompt reload `sessionContext` (Codex reaches this through `SessionStart` with
+`source: "compact"`). A periodic refresh independent of the recall cadence (for example, every 20
+turns) is only a possible interim fallback; it is **not implemented** in this branch. Do not infer
+compaction from transcript text until Antigravity's compacted transcript format has been verified.
+
 #### <img src="https://hindsight.ai/oss/img/harness/devin-cli.svg" alt="" width="20" height="20" /> Devin CLI
 
 ```bash

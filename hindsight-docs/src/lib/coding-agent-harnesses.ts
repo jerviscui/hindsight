@@ -49,6 +49,7 @@ export const CODING_AGENT_HARNESSES: CodingAgentHarness[] = [
   {id: 'cline-cli', label: 'Cline CLI', file: 'cline-cli.svg'},
   {id: 'pi', label: 'pi', file: 'pi.svg'},
   {id: 'omo', label: 'oh-my-openagent', file: 'omo.svg'},
+  {id: 'omp', label: 'oh-my-pi', file: 'omp.svg'},
   {id: 'prime-agent', label: 'Prime Agent', file: 'prime-agent.svg'},
   {id: 'amp', label: 'Amp', file: 'amp.svg'},
   {id: 'dsh', label: 'DeepSeek Harness', file: 'dsh.svg'},

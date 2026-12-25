@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import * as zlib from "node:zlib";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { claudeProjectDir, importLocalHistory, piSessionDir } from "./history";
 import { setKeptToolInputs } from "./transcript-util";
@@ -399,6 +399,50 @@ describe("pi-family history import", () => {
     expect(importLocalHistory("pi", repo, h).sessions.map((s) => s.id)).toEqual(["s1"]);
   });
 
+  // OMP keeps pi's per-cwd layout/schema under ~/.omp, but writes a title line before the session
+  // header. A first-line-only header read silently skipped every real OMP session.
+  it("reads OMP sessions from ~/.omp/agent when a title line precedes the session header", () => {
+    const h = newHome();
+    const repo = "/Users/x/dev/myrepo";
+    const dir = join(h, ".omp", "agent", "sessions", piSessionDir(repo));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "2026-08-24T12-00-00-000Z_omp1.jsonl"),
+      [
+        JSON.stringify({ type: "title", v: 1, title: "OMP title", source: "auto" }),
+        piHeader("omp1", repo),
+        piMessage("user", "omp work"),
+        piMessage("assistant", "omp reply"),
+      ].join("\n") + "\n"
+    );
+
+    const r = importLocalHistory("omp", repo, h);
+    expect(r.supported).toBe(true);
+    expect(r.sessions.map((s) => s.id)).toEqual(["omp1"]);
+    expect(JSON.stringify(r.sessions[0].turns)).toContain("omp work");
+    expect(importLocalHistory("omo", repo, h).sessions).toEqual([]);
+  });
+
+  it("reads OMP sessions stored in its home-relative folder name", () => {
+    const h = newHome();
+    const repo = join(h, "dev", "my-repo");
+    const folder = `-${relative(h, repo).replace(/[/\\:]/g, "-")}`;
+    const dir = join(h, ".omp", "agent", "sessions", folder);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "2026-08-24T12-00-00-000Z_omp2.jsonl"),
+      [
+        JSON.stringify({ type: "title", v: 1, title: "OMP title" }),
+        piHeader("omp2", repo),
+        piMessage("user", "home relative work"),
+      ].join("\n") + "\n"
+    );
+
+    const r = importLocalHistory("omp", repo, h);
+    expect(r.sessions.map((s) => s.id)).toEqual(["omp2"]);
+    expect(JSON.stringify(r.sessions[0].turns)).toContain("home relative work");
+  });
+
   it("reads Prime Agent sessions out of its FLAT directory, attributing by header cwd", () => {
     const h = newHome();
     const repo = "/Users/x/dev/myrepo";
@@ -421,7 +465,7 @@ describe("pi-family history import", () => {
 
   it("reports no sessions, not an error, when the host has never run on this machine", () => {
     const h = newHome();
-    for (const harness of ["pi", "omo", "prime-agent"]) {
+    for (const harness of ["pi", "omo", "omp", "prime-agent"]) {
       const r = importLocalHistory(harness, "/Users/x/dev/myrepo", h);
       expect(r.supported).toBe(true);
       expect(r.sessions).toEqual([]);

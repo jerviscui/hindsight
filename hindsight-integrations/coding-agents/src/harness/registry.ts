@@ -56,6 +56,9 @@ export const HARNESS_NAMES = [
   "pi",
   // oh-my-openagent 5.x (`omo`) runs on senpi, a pi fork: it loads dist/omo.js the same way (src/omo.ts).
   "omo",
+  // oh-my-pi (`omp`) is also a pi fork; it loads dist/omp.js through its extension discovery
+  // (~/.omp/agent/extensions) with OMP-specific subagent, approval and event handling (src/omp.ts).
+  "omp",
   "prime-agent",
   // Amp runs dist/amp.js as a plugin (src/amp.ts) through a file the installer writes to
   // ~/.config/amp/plugins/. No hooks system, so no hook binary.
@@ -117,6 +120,7 @@ export const PLUGIN_ENTRYPOINTS: Record<string, string> = {
   "cline-cli": "src/cline.ts",
   pi: "src/pi.ts",
   omo: "src/omo.ts",
+  omp: "src/omp.ts",
   "prime-agent": "src/prime-agent.ts",
   dsh: "src/dsh.ts",
   amp: "src/amp.ts",

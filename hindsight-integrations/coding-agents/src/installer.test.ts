@@ -2101,6 +2101,7 @@ describe("pi-family companion skill", () => {
   const HOSTS: [string, string[]][] = [
     ["pi", [".pi", "agent", "skills"]],
     ["omo", [".omo", "agent", "skills"]],
+    ["omp", [".omp", "agent", "skills"]],
     ["prime-agent", [".prime", "agent", "skills"]],
   ];
 
@@ -2165,6 +2166,47 @@ describe("pi-family companion skill", () => {
 
     run(["uninstall", "pi"], ctx);
     expect(existsSync(primeSkill)).toBe(true);
+  });
+});
+
+describe("OMP installer", () => {
+  const extensionPath = (ctx: InstallCtx) =>
+    join(ctx.home, ".omp", "agent", "extensions", "hindsight-coding-agents.js");
+
+  it("writes a marker-bearing re-export discovered by OMP and leaves config.yml alone", () => {
+    const ctx = makeCtx();
+    const config = join(ctx.home, ".omp", "agent", "config.yml");
+    mkdirSync(dirname(config), { recursive: true });
+    writeFileSync(config, "memory:\n  backend: off\n");
+    expect(run(["install", "omp"], ctx)).toBe(0);
+
+    const text = readFileSync(extensionPath(ctx), "utf8");
+    expect(text).toContain(MARKER);
+    expect(text).toContain("export { default } from");
+    expect(text).toContain(join(ctx.dist, "omp.js").replace(/\\/g, "/"));
+    expect(readFileSync(config, "utf8")).toBe("memory:\n  backend: off\n");
+    expect(existsSync(join(ctx.home, ".omp", "agent", "settings.json"))).toBe(false);
+  });
+
+  it("is idempotent and uninstall removes only our extension file", () => {
+    const ctx = makeCtx();
+    run(["install", "omp"], ctx);
+    run(["install", "omp"], ctx);
+    expect(readdirSync(dirname(extensionPath(ctx)))).toEqual(["hindsight-coding-agents.js"]);
+
+    const foreign = join(dirname(extensionPath(ctx)), "someone-elses.js");
+    writeFileSync(foreign, "export default function () {}\n");
+    run(["uninstall", "omp"], ctx);
+    expect(existsSync(extensionPath(ctx))).toBe(false);
+    expect(readFileSync(foreign, "utf8")).toBe("export default function () {}\n");
+  });
+
+  it("does not remove a foreign file at our path", () => {
+    const ctx = makeCtx();
+    mkdirSync(dirname(extensionPath(ctx)), { recursive: true });
+    writeFileSync(extensionPath(ctx), "export default function () {}\n");
+    run(["uninstall", "omp"], ctx);
+    expect(existsSync(extensionPath(ctx))).toBe(true);
   });
 });
 
@@ -2695,6 +2737,7 @@ describe("run() CLI behavior", () => {
       "kilo",
       "pi",
       "omo",
+      "omp",
       "prime-agent",
       "amp",
       "claude-code",
@@ -2748,6 +2791,7 @@ describe("MCP registrations name the calling harness", () => {
     "kilo",
     "pi",
     "omo",
+    "omp",
     "prime-agent",
     "amp",
     "dsh",

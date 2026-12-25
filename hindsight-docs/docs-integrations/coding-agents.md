@@ -14,7 +14,7 @@ import CodingAgentsChart from '@site/src/components/CodingAgentsChart';
 
 Long-term project memory for **coding agents**, backed by [Hindsight](https://hindsight.ai).
 One package, several agents: a shared reflect-and-inject core with a thin entry point per agent
-(**Claude Code**, **Codex CLI**, **DeepAgents Dcode**, **opencode**, **opencode 2**, **Kilo CLI**, **Cursor CLI**, **GitHub Copilot CLI**, **Grok Build**, **Qwen Code**, **Kimi Code**, **Factory Droid**, **ZCode**, **TraeCode**, **Antigravity CLI**, **Devin CLI**, **Cline CLI**, **pi**, **oh-my-openagent**, **Prime Agent**, **Amp**, **DeepSeek Harness**, **WorkBuddy**, **CodeBuddy**). Ingestion is fully
+(**Claude Code**, **Codex CLI**, **DeepAgents Dcode**, **opencode**, **opencode 2**, **Kilo CLI**, **Cursor CLI**, **GitHub Copilot CLI**, **Grok Build**, **Qwen Code**, **Kimi Code**, **Factory Droid**, **ZCode**, **TraeCode**, **Antigravity CLI**, **Devin CLI**, **Cline CLI**, **pi**, **oh-my-openagent**, **oh-my-pi**, **Prime Agent**, **Amp**, **DeepSeek Harness**, **WorkBuddy**, **CodeBuddy**). Ingestion is fully
 automatic — there is no setup command: a repo's git history and conversations flow into its memory
 bank in the background as you work.
 
@@ -334,6 +334,15 @@ npx @vectorize-io/hindsight-coding-agents install agy
 
 Lifecycle hooks, MCP, and the `Hindsight · <bank>` status line.
 
+**Context compaction:** Antigravity does not currently expose a compaction event to this adapter, so
+the `sessionContext` fallback loads on the first user prompt and is not re-injected after a
+compaction. After Antigravity later supports a SessionStart or Compact Hook, the preferred fix is
+to wire `antigravity-hook.js` into that event and reuse the Codex path: call `resetSessionCache()`
+and let the next prompt reload `sessionContext` (Codex reaches this through `SessionStart` with
+`source: "compact"`). A periodic refresh independent of the recall cadence (for example, every 20
+turns) is only a possible interim fallback; it is **not implemented** in this branch. Do not infer
+compaction from transcript text until Antigravity's compacted transcript format has been verified.
+
 #### <img src={useBaseUrl("/img/harness/devin-cli.svg")} alt="" width="20" height="20" /> Devin CLI
 
 ```bash
@@ -378,6 +387,30 @@ config section. `install omo --import-conversations` reads past sessions from
 same `pi` key of a package's `package.json`, which this package leaves out. The older OpenCode-plugin edition of oh-my-openagent is covered by the
 separate [omo integration](/sdks/integrations/omo).
 
+#### <img src={useBaseUrl("/img/harness/omp.svg")} alt="" width="20" height="20" /> oh-my-pi
+
+```bash
+npx @vectorize-io/hindsight-coding-agents install omp
+```
+
+For the `omp` CLI (oh-my-pi), a pi fork with its own extension host. The installer writes one
+marker-bearing re-export, `~/.omp/agent/extensions/hindsight-coding-agents.js`, which OMP discovers
+automatically, plus the companion skill in `~/.omp/agent/skills` — native tools, no MCP needed.
+Documents are stamped `omp` and `harnesses.omp` is its optional config section; top-level
+`coding-agent.json` settings (including Sessions API, tags, `sessionContext` and page refresh) are
+shared with every other harness.
+
+OMP's extension API is close to pi's, but this adapter is its own bundle: automatic recall, recall
+cadence, compaction re-injection and session write-back run on the main agent only, while subagent
+sessions get the explicit `hindsight_*` tools. Tool calls use OMP's approval tiers (`read`/`write`),
+and `install omp --import-conversations` reads past sessions from `~/.omp/agent/sessions` (whose
+title line precedes the session header).
+
+If you were using OMP's built-in Hindsight backend, set `memory.backend: off` in
+`~/.omp/agent/config.yml` before enabling this extension — never run both memory integrations at
+once. `manage_skill` and the rest of OMP remain available; the OMP-native `learn` tool and `/memory`
+commands are tied to that backend.
+
 #### <img src={useBaseUrl("/img/harness/prime-agent.svg")} alt="" width="20" height="20" /> Prime Agent
 
 ```bash
@@ -401,7 +434,7 @@ started. `install prime-agent --import-conversations`, run in the repo, backfill
 Prime's session files. Re-running the install on a machine wired for 0.9 removes the old
 `extensions` entry, which 0.10 ignores. Uninstall removes all three.
 
-pi, oh-my-openagent and Prime Agent **share one bank per repo** (the default `coding-agent::{gitProject}`), like any
+pi, oh-my-openagent, oh-my-pi and Prime Agent **share one bank per repo** (the default `coding-agent::{gitProject}`), like any
 other pair of agents, and each stamps its own agent on the documents it retains.
 
 #### <img src={useBaseUrl("/img/harness/amp.svg")} alt="" width="20" height="20" /> Amp

@@ -33,6 +33,8 @@ export default defineConfig({
     pi: "src/pi.ts",
     // oh-my-openagent 5.x (`omo`, on the pi fork senpi) loads its own copy the same way — see src/omo.ts.
     omo: "src/omo.ts",
+    // oh-my-pi (`omp`) discovers this bundle from ~/.omp/agent/extensions — see src/omp.ts.
+    omp: "src/omp.ts",
     // Amp runs a plugin file in ~/.config/amp/plugins/ with Bun; the installer's file re-exports
     // this bundle by absolute path, so it must be self-contained like pi's — see src/amp.ts.
     amp: "src/amp.ts",

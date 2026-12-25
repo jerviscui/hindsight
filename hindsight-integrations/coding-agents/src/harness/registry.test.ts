@@ -16,6 +16,7 @@ describe("HARNESS_NAMES", () => {
         "cline-cli",
         "pi",
         "omo",
+        "omp",
         "prime-agent",
         "dsh",
         "claude-code",
@@ -36,7 +37,7 @@ describe("HARNESS_NAMES", () => {
         "amp",
       ])
     );
-    expect(HARNESS_NAMES).toHaveLength(24);
+    expect(HARNESS_NAMES).toHaveLength(25);
   });
 
   // Family guard: a new harness that lands without a Docker E2E setup is never driven through its
@@ -107,12 +108,14 @@ describe("getHarness", () => {
     expect(() => adapter.createRuntime({} as never)).toThrow(/src\/cline\.ts/);
   });
 
-  it("resolves pi, omo and Prime Agent to their own runtimes", async () => {
-    // pi and omo are extensions (src/pi.ts, src/omo.ts); Prime Agent 0.10's runtime runs inside the
-    // MCP server (src/prime-agent.ts). Swapping them would file one host's sessions under another's.
+  it("resolves pi, omo, OMP and Prime Agent to their own runtimes", async () => {
+    // pi, omo and omp are extensions (src/pi.ts, src/omo.ts, src/omp.ts); Prime Agent 0.10's runtime
+    // runs inside the MCP server (src/prime-agent.ts). Swapping them would file one host's sessions
+    // under another's.
     for (const [name, entry] of [
       ["pi", /src\/pi\.ts/],
       ["omo", /src\/omo\.ts/],
+      ["omp", /src\/omp\.ts/],
       ["prime-agent", /src\/prime-agent\.ts/],
     ] as const) {
       const adapter = await getHarness(name);
@@ -178,7 +181,7 @@ describe("every plugin entrypoint reports the harness the registry maps it to", 
    *  entrypoint that names itself some new way fails here until this list is widened, which is
    *  exactly the review that a new host needs.  */
   const DECLARES_HARNESS =
-    /(?:createPluginEntry|createOpencode2PluginEntry|createPiExtension|createAmpPlugin)\("([^"]+)"\)|const HARNESS = "([^"]+)"/;
+    /(?:createPluginEntry|createOpencode2PluginEntry|createPiExtension|createOmpExtension|createAmpPlugin)\("([^"]+)"\)|const HARNESS = "([^"]+)"/;
 
   it.each(Object.entries(PLUGIN_ENTRYPOINTS))("%s (%s)", (harness, entry) => {
     const declaration = readFileSync(join(PKG, entry), "utf8").match(DECLARES_HARNESS);
@@ -195,11 +198,11 @@ describe("every plugin entrypoint reports the harness the registry maps it to", 
 describe("every pi-family extension host is fully wired", () => {
   const PKG = fileURLToPath(new URL("../..", import.meta.url));
   const family = Object.entries(PLUGIN_ENTRYPOINTS).filter(([, entry]) =>
-    readFileSync(join(PKG, entry), "utf8").includes("createPiExtension(")
+    /create(?:PiExtension|OmpExtension)\(/.test(readFileSync(join(PKG, entry), "utf8"))
   );
 
-  it("finds pi and omo", () => {
-    expect(family.map(([h]) => h)).toEqual(expect.arrayContaining(["pi", "omo"]));
+  it("finds pi, omo and omp", () => {
+    expect(family.map(([h]) => h)).toEqual(expect.arrayContaining(["pi", "omo", "omp"]));
   });
 
   it.each(family)("%s", async (harness, entry) => {
@@ -233,6 +236,7 @@ const COMPACTION_SIGNAL: Record<string, string> = {
   opencode2: "event session.compaction.ended",
   pi: "event session_compact",
   omo: "event session_compact (pi fork, same extension adapter)",
+  omp: "event session_compact (and session_clear resets the live context)",
   // No documented compaction signal on these hosts. A Claude-style host among them that does send
   // SessionStart `source: "compact"` is still handled: runSessionStartHook checks it for every host.
   "copilot-cli": "none: sessionStart sources are startup/resume/new",
@@ -291,6 +295,9 @@ describe("persistent-plugin hosts that replay a failed session after a restart",
     "cline-cli": { file: "src/cline.ts", replays: false },
     pi: { file: "src/harness/pi-extension.ts", replays: false },
     omo: { file: "src/harness/pi-extension.ts", replays: false },
+    // OMP session files are discoverable by id under ~/.omp/agent/sessions, including the title-line
+    // header form; its adapter wires readOmpPastSession into setPastSessionSource.
+    omp: { file: "src/harness/omp-extension.ts", replays: true },
     // Its transcript source returns the turns of the run it was given, whatever id it is asked
     // for: as a past-session source it would write that run into another session's document.
     "prime-agent": { file: "src/prime-agent.ts", replays: false },

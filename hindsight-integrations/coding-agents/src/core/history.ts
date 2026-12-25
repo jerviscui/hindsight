@@ -31,7 +31,7 @@ import {
 } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 // Namespace import on purpose: `zstdDecompressSync` only exists on Node 22.15+, and a NAMED import
 // of a missing builtin export is a load-time SyntaxError — which would break every entry point that
 // pulls this module in, not just the dsh backfill (guarded below).
@@ -109,29 +109,44 @@ function toSession(id: string, turns: TransportTurn[]): ChatSession | undefined 
 }
 
 /**
- * First line of a file, read in chunks.
+ * The first few non-empty lines of a file, read in chunks.
  *
  * Codex's `session_meta` header is a single line that carries the agent's full base instructions —
  * tens of KB. Reading a fixed prefix and splitting on newline truncated it mid-string, so every
  * rollout failed to parse and the import silently found nothing. Capped so a file with no newline
  * can't pull an unbounded amount into memory.
+ *
+ * OMP prefixes its session with a `{"type":"title"}` line, so its `type:"session"` header is not
+ * necessarily the first line; the multi-line reader lets the pi-family importer find it without
+ * guessing the title format.
  */
-function firstLine(path: string, cap = 1_000_000): string | undefined {
+function headLines(path: string, maxLines: number, cap = 1_000_000): string[] {
   const fd = openSync(path, "r");
   try {
     const chunk = Buffer.alloc(64 * 1024);
+    const lines: string[] = [];
     let acc = "";
     while (acc.length < cap) {
       const n = readSync(fd, chunk, 0, chunk.length, null);
       if (n <= 0) break;
       acc += chunk.subarray(0, n).toString("utf8");
-      const nl = acc.indexOf("\n");
-      if (nl !== -1) return acc.slice(0, nl);
+      let nl: number;
+      while (lines.length < maxLines && (nl = acc.indexOf("\n")) !== -1) {
+        lines.push(acc.slice(0, nl));
+        acc = acc.slice(nl + 1);
+      }
+      if (lines.length >= maxLines) return lines;
     }
-    return acc.length && acc.length < cap ? acc : undefined;
+    if (acc.length && lines.length < maxLines) lines.push(acc);
+    return lines;
   } finally {
     closeSync(fd);
   }
+}
+
+/** First line of a file, read in chunks; see {@link headLines}. */
+function firstLine(path: string, cap = 1_000_000): string | undefined {
+  return headLines(path, 1, cap)[0];
 }
 
 /**
@@ -421,13 +436,14 @@ function readDshLog(file: string): string[] {
 }
 
 /**
- * pi and its forks Prime Agent and senpi (oh-my-openagent's `omo`): a `{type:"session", id, cwd}`
- * header line followed by `{type:"message"}` entries — the same schema from every host, so one body
- * reads them all.
+ * pi and its forks Prime Agent and senpi (oh-my-openagent's `omo`), plus oh-my-pi (`omp`): a
+ * `{type:"session", id, cwd}` header entry followed by `{type:"message"}` entries — the same schema
+ * from every host, so one body reads them all. OMP puts a `{"type":"title"}` line before the
+ * header, so the header scan reads a few lines rather than assuming the first line is the session.
  *
- * Only the file layout differs, which is why the two callers below exist:
- *   pi, omo      `sessions/--<encoded cwd>--/<timestamp>_<uuid>.jsonl`
- *   Prime Agent  `sessions/<uuid>.jsonl` — flat, no per-directory folder
+ * Only the file layout differs, which is why the callers below exist:
+ *   pi, omo, omp `sessions/--<encoded cwd>--/<timestamp>_<uuid>.jsonl`
+ *   Prime Agent   `sessions/<uuid>.jsonl` — flat, no per-directory folder
  *
  * Attribution is the header's `cwd` in both cases. pi's folder name is a lossy rendering of that
  * same path (see piSessionDir), so it is used only to narrow the walk, never to decide ownership —
@@ -439,12 +455,23 @@ function piFamilySessions(files: string[], repoDir: string): HistoryImport {
   let unattributed = 0;
   for (const file of files) {
     try {
-      const head = firstLine(file);
-      if (!head) continue;
-      const meta = JSON.parse(head) as { type?: string; cwd?: string; id?: string };
-      // A file whose first line is not the session header is not a session log (pi keeps other
-      // artifacts under the same tree), not a session we failed to attribute.
-      if (meta?.type !== "session") continue;
+      let meta: { type?: string; cwd?: string; id?: string } | undefined;
+      for (const line of headLines(file, 12)) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          const parsed = JSON.parse(trimmed) as { type?: string; cwd?: string; id?: string };
+          // A file whose header is absent is not a session log (pi keeps other artifacts under the
+          // same tree), not a session we failed to attribute. OMP's title line is simply skipped.
+          if (parsed?.type === "session") {
+            meta = parsed;
+            break;
+          }
+        } catch {
+          // A torn line before the header (or an unrelated JSONL file): keep scanning.
+        }
+      }
+      if (!meta) continue;
       if (!meta.cwd) {
         unattributed++;
         continue;
@@ -459,22 +486,56 @@ function piFamilySessions(files: string[], repoDir: string): HistoryImport {
   return { supported: true, sessions, unattributed };
 }
 
-/** `configDir` is the host's home-relative config dir: pi's `.pi`, or `.omo` for oh-my-openagent,
- *  whose senpi engine keeps pi's session layout and schema unchanged (#5912). */
-function piHistory(repoDir: string, home: string, configDir: string): HistoryImport {
+interface PiSessionDirMatch {
+  exact: string;
+  nested: string;
+}
+
+/** pi's absolute-path folder name plus the prefix its subdirectory folders share. */
+function piSessionDirMatch(repoDir: string): PiSessionDirMatch {
+  const exact = piSessionDir(repoDir);
+  return { exact, nested: `${exact.slice(0, -2)}-` };
+}
+
+/**
+ * OMP uses the same folder layout but encodes a cwd under the home directory RELATIVE to home
+ * (`-dev-repo`), not as the absolute `--...--` name pi/omo use. Keep both candidates: OMP migrates
+ * legacy absolute folders, and the header cwd still decides attribution either way.
+ */
+function ompHistory(repoDir: string, home: string): HistoryImport {
+  const matches = [piSessionDirMatch(repoDir)];
+  const rel = relative(home, repoDir);
+  if (rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))) {
+    const exact = `-${rel.replace(/[/\\:]/g, "-")}`;
+    matches.push({ exact, nested: `${exact}-` });
+  }
+  return piHistory(repoDir, home, ".omp", matches);
+}
+
+/**
+ * `configDir` is the host's home-relative config dir: pi's `.pi`, `.omo` for oh-my-openagent, or
+ * `.omp` for oh-my-pi. Every caller uses one session schema; only the encoded session folder names
+ * differ between hosts, so those are passed in as matches.
+ */
+function piHistory(
+  repoDir: string,
+  home: string,
+  configDir: string,
+  matches: PiSessionDirMatch[] = [piSessionDirMatch(repoDir)]
+): HistoryImport {
   const root = join(home, configDir, "agent", "sessions");
   if (!existsSync(root)) return { supported: true, sessions: [] };
-  // Starting pi from a subdirectory gives that subdirectory its own folder, so an exact match would
-  // silently miss that history. Prefilter on the encoded name — `--<repo>--` itself plus anything
-  // nested under `--<repo>-` — then let the header cwd confirm; a sibling repo whose name merely
-  // extends this one (`repo-other`) matches the prefix and is dropped by that check.
-  const exact = piSessionDir(repoDir);
-  const nested = `${exact.slice(0, -2)}-`;
+  // Starting a host from a subdirectory gives that subdirectory its own folder, so an exact match
+  // would silently miss that history. Prefilter on the encoded names — the exact folder plus any
+  // nested one — then let the header cwd confirm; a sibling repo whose name merely extends this one
+  // matches the prefix and is dropped by that check.
   const files: string[] = [];
   // listDir at both levels: a stray FILE where either `sessions` itself or one of its session
   // folders was expected must cost that one entry, not the run — importLocalHistory promises never
   // to throw and its caller (installer.ts importConversations) has no catch of its own.
-  for (const dir of listDir(root).filter((d) => d === exact || d.startsWith(nested))) {
+  for (const dir of listDir(root).filter((d) =>
+    matches.some((m) => d === m.exact || d.startsWith(m.nested))
+  )) {
     files.push(...jsonlFiles(join(root, dir)));
   }
   return piFamilySessions(files, repoDir);
@@ -522,6 +583,8 @@ export function importLocalHistory(
       return piHistory(repoDir, home, ".pi");
     case "omo":
       return piHistory(repoDir, home, ".omo");
+    case "omp":
+      return ompHistory(repoDir, home);
     case "prime-agent":
       return primeAgentHistory(repoDir, home);
     case "opencode":

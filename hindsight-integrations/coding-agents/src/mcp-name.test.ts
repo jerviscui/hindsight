@@ -139,6 +139,7 @@ it("every harness either declares where its MCP servers live, or has none the in
     "kilo",
     "pi",
     "omo",
+    "omp",
     "amp",
     "dsh",
     "dcode",

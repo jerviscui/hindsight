@@ -313,6 +313,23 @@ export const omoDockerSetup: HarnessDockerSetup = {
 };
 
 /**
+ * oh-my-pi (`omp`) — a pi fork with the same extension lifecycle, but its own adapter for subagent
+ * isolation, approval tiers and terminal-loop write-back. Its extension/discovery contract is
+ * covered by omp-extension.test.ts and a real local OMP session; the container E2E is parked until
+ * a provider-free headless OMP recipe (project models.yml + stub) is verified in CI.
+ */
+export const ompDockerSetup: HarnessDockerSetup = {
+  name: "omp",
+  hindsightHarness: "omp",
+  unsupported:
+    "OMP's headless mode needs a provider selected from its project/agent models.yml; the stub " +
+    "provider wiring has not yet been verified in a clean container. Covered by unit tests and a " +
+    "real local OMP extension run instead.",
+  installCommand: "hindsight-coding-agents install omp",
+  command: (prompt) => ["omp", "-p", prompt],
+};
+
+/**
  * Prime Agent 0.10+ — no extensions or hooks: wired as an MCP server plus a global AGENTS.md block
  * (see src/prime-agent.ts). `-p` runs one prompt non-interactively and prints the reply.
  * Auth is the whole `~/.prime/agent` directory (auth.json plus the kernel venv it provisions on
@@ -372,6 +389,7 @@ export const ALL_HARNESS_SETUPS: HarnessDockerSetup[] = [
   clineDockerSetup,
   piDockerSetup,
   omoDockerSetup,
+  ompDockerSetup,
   primeAgentDockerSetup,
   dshDockerSetup,
   factoryDroidDockerSetup,

@@ -608,6 +608,39 @@ const pi = piFamilyInstaller("pi", [".pi", "agent"]);
 const omo = piFamilyInstaller("omo", [".omo", "agent"]);
 
 /**
+ * OMP discovers direct JS/TS files under ~/.omp/agent/extensions, so unlike pi-family hosts it
+ * needs no config-file edit: one marker-bearing re-export file points at dist/omp.js and uninstall
+ * removes only a file that still carries our marker. The companion skill goes to its own skills
+ * root, separate from pi/omo and from the shared ~/.agents/skills used by Codex/dsh.
+ */
+const OMP_EXTENSION_FILE = "hindsight-coding-agents.js";
+const ompExtensionPath = (c: InstallCtx) =>
+  join(c.home, ".omp", "agent", "extensions", OMP_EXTENSION_FILE);
+const omp: HarnessInstaller = {
+  name: "omp",
+  detect: (c) => onPath("omp") || existsSync(join(c.home, ".omp", "agent")),
+  install(c) {
+    const path = ompExtensionPath(c);
+    const entry = pathToFileURL(join(c.dist, "omp.js")).href;
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(
+      path,
+      `// Written by \`hindsight-coding-agents install\` (${MARKER}); \`uninstall omp\` removes it.\n` +
+        `export { default } from ${JSON.stringify(entry)};\n`
+    );
+    installSkill(c, "omp");
+    c.log?.(`omp: extension written to ${path}`);
+  },
+  uninstall(c) {
+    uninstallSkill(c, "omp");
+    const path = ompExtensionPath(c);
+    if (!existsSync(path) || !readFileSync(path, "utf8").includes(MARKER)) return;
+    rmSync(path, { force: true });
+    c.log?.("omp: extension + skill removed");
+  },
+};
+
+/**
  * Amp runs every `.ts` file in `~/.config/amp/plugins/` as a plugin, with Bun, and has no other
  * registry to add one to. So the install is one file there that re-exports dist/amp.js by absolute
  * path: the bundle stays in the package, and `npm update -g` upgrades the plugin with it. The
@@ -2621,6 +2654,7 @@ export const INSTALLERS: HarnessInstaller[] = [
   kilo,
   pi,
   omo,
+  omp,
   primeAgent,
   amp,
   claudeCode,

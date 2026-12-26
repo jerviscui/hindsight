@@ -121,8 +121,8 @@ export const HARNESS_LOGO_REGISTRY: Record<string, HarnessLogoEntry> = {
   // integration (img/icons/omo.svg). A filled dark tile with light text, so it stays legible on dark
   // without inverting.
   omo: { id: "omo", label: "oh-my-openagent", src: "/img/harness/omo.svg" },
-  // oh-my-pi's current brand mark, from the oh-my-pi repo's collab-web favicon
-  // (packages/collab-web/public/favicon.svg): its dark tile and gradient work on both themes.
+  // oh-my-pi's current brand mark, from https://omp.sh/favicon.svg: its dark tile and gradient
+  // work on both themes.
   omp: { id: "omp", label: "oh-my-pi", src: "/img/harness/omp.svg" },
   "qwen-code": { id: "qwen-code", label: "Qwen Code", src: "/img/harness/qwen-code.svg" },
   "prime-agent": {

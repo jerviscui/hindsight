@@ -1,13 +1,13 @@
 # Hindsight 升级后需要执行（官方合并前临时保留）
 
-更新 coding-agents：
+**更新 coding-agents：**
 
 ```
 npx @vectorize-io/hindsight-coding-agents stats
 npx @vectorize-io/hindsight-coding-agents update
 ```
 
-更新后重新安装 for agy、omp：
+**更新后重新安装 for agy、omp：**
 
 ```powershell
 cd D:\Project\GitHub\hindsight\hindsight-integrations\coding-agents
@@ -26,7 +26,7 @@ npm run build
 node dist/installer.js install omp
 ```
 
-更新 hindsight-control-plane 服务：
+**新增了 omp 客户端，需要更新 hindsight-control-plane 服务：**
 
 ```bash
 cd /d/Project/GitHub/hindsight

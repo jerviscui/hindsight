@@ -609,25 +609,33 @@ const omo = piFamilyInstaller("omo", [".omo", "agent"]);
 
 /**
  * OMP discovers direct JS/TS files under ~/.omp/agent/extensions, so unlike pi-family hosts it
- * needs no config-file edit: one marker-bearing re-export file points at dist/omp.js and uninstall
- * removes only a file that still carries our marker. The companion skill goes to its own skills
- * root, separate from pi/omo and from the shared ~/.agents/skills used by Codex/dsh.
+ * needs no config-file edit: one marker-bearing dynamic-import shim resolves the staged runtime at
+ * load time from the current user's home (or HINDSIGHT_CODING_AGENTS_HOME) and default-exports its
+ * factory. That keeps the shim free of machine-specific absolute paths; uninstall removes only a
+ * file that still carries our marker. The companion skill goes to its own skills root, separate
+ * from pi/omo and from the shared ~/.agents/skills used by Codex/dsh.
  */
 const OMP_EXTENSION_FILE = "hindsight-coding-agents.js";
 const ompExtensionPath = (c: InstallCtx) =>
   join(c.home, ".omp", "agent", "extensions", OMP_EXTENSION_FILE);
+const OMP_EXTENSION_SHIM =
+  `// Written by \`hindsight-coding-agents install\` (${MARKER}); \`uninstall omp\` removes it.\n` +
+  `import { homedir } from "node:os";\n` +
+  `import { join } from "node:path";\n` +
+  `import { pathToFileURL } from "node:url";\n\n` +
+  `// Runtime-selected target: static import cannot resolve a per-user home or env override.\n` +
+  `const runtime =\n` +
+  `  process.env.HINDSIGHT_CODING_AGENTS_HOME ||\n` +
+  `  join(homedir(), ".hindsight", "coding-agents");\n\n` +
+  `const mod = await import(pathToFileURL(join(runtime, "dist", "omp.js")).href);\n\n` +
+  `export default mod.default;\n`;
 const omp: HarnessInstaller = {
   name: "omp",
   detect: (c) => onPath("omp") || existsSync(join(c.home, ".omp", "agent")),
   install(c) {
     const path = ompExtensionPath(c);
-    const entry = pathToFileURL(join(c.dist, "omp.js")).href;
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(
-      path,
-      `// Written by \`hindsight-coding-agents install\` (${MARKER}); \`uninstall omp\` removes it.\n` +
-        `export { default } from ${JSON.stringify(entry)};\n`
-    );
+    writeFileSync(path, OMP_EXTENSION_SHIM);
     installSkill(c, "omp");
     c.log?.(`omp: extension written to ${path}`);
   },

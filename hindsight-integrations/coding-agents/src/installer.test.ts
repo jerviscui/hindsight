@@ -2173,7 +2173,7 @@ describe("OMP installer", () => {
   const extensionPath = (ctx: InstallCtx) =>
     join(ctx.home, ".omp", "agent", "extensions", "hindsight-coding-agents.js");
 
-  it("writes a marker-bearing re-export discovered by OMP and leaves config.yml alone", () => {
+  it("writes a marker-bearing dynamic-import shim discovered by OMP and leaves config.yml alone", () => {
     const ctx = makeCtx();
     const config = join(ctx.home, ".omp", "agent", "config.yml");
     mkdirSync(dirname(config), { recursive: true });
@@ -2182,10 +2182,38 @@ describe("OMP installer", () => {
 
     const text = readFileSync(extensionPath(ctx), "utf8");
     expect(text).toContain(MARKER);
-    expect(text).toContain("export { default } from");
-    expect(text).toContain(join(ctx.dist, "omp.js").replace(/\\/g, "/"));
+    expect(text).toContain('import { homedir } from "node:os"');
+    expect(text).toContain("HINDSIGHT_CODING_AGENTS_HOME");
+    expect(text).toContain('join(homedir(), ".hindsight", "coding-agents")');
+    expect(text).toContain('join(runtime, "dist", "omp.js")');
+    expect(text).not.toContain("file:///");
+    expect(text).not.toContain(ctx.home);
     expect(readFileSync(config, "utf8")).toBe("memory:\n  backend: off\n");
     expect(existsSync(join(ctx.home, ".omp", "agent", "settings.json"))).toBe(false);
+  });
+
+  it("resolves the staged runtime dynamically and default-exports its extension factory", () => {
+    const ctx = makeCtx();
+    const runtime = mkdtempSync(join(tmpdir(), "hs-omp-runtime-"));
+    homes.push(runtime);
+    mkdirSync(join(runtime, "dist"), { recursive: true });
+    writeFileSync(join(runtime, "dist", "omp.js"), 'export default "loaded-from-runtime";\n');
+    expect(run(["install", "omp"], ctx)).toBe(0);
+
+    const out = execFileSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        // Intentional module-loading boundary: the generated shim resolves its target at runtime.
+        `const m = await import(${JSON.stringify(pathToFileURL(extensionPath(ctx)).href)}); console.log(m.default);`,
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, HINDSIGHT_CODING_AGENTS_HOME: runtime },
+      }
+    ).trim();
+    expect(out).toBe("loaded-from-runtime");
   });
 
   it("is idempotent and uninstall removes only our extension file", () => {

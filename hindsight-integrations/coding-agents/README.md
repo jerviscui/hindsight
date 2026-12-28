@@ -386,11 +386,12 @@ npx @vectorize-io/hindsight-coding-agents install omp
 ```
 
 For the `omp` CLI (oh-my-pi), a pi fork with its own extension host. The installer writes one
-marker-bearing re-export, `~/.omp/agent/extensions/hindsight-coding-agents.js`, which OMP discovers
-automatically, plus the companion skill in `~/.omp/agent/skills` — native tools, no MCP needed.
-Documents are stamped `omp` and `harnesses.omp` is its optional config section; top-level
-`coding-agent.json` settings (including Sessions API, tags, `sessionContext` and page refresh) are
-shared with every other harness.
+marker-bearing dynamic-import shim, `~/.omp/agent/extensions/hindsight-coding-agents.js`, which OMP
+discovers automatically and resolves `~/.hindsight/coding-agents/dist/omp.js` from the current
+user's home (override with `HINDSIGHT_CODING_AGENTS_HOME`), plus the companion skill in
+`~/.omp/agent/skills` — native tools, no MCP needed. Documents are stamped `omp` and
+`harnesses.omp` is its optional config section; top-level `coding-agent.json` settings (including
+Sessions API, tags, `sessionContext` and page refresh) are shared with every other harness.
 
 OMP's extension API is close to pi's, but this adapter is its own bundle: automatic recall, recall
 cadence, compaction re-injection and session write-back run on the main agent only, while subagent

@@ -97,7 +97,6 @@ export async function run(input: Input): Promise<Output> {
     }
     save(file, state);
     if (!candidates.size) return explicit ? { notice: '没有匹配的记忆。' } : {};
-    if (mode === 'preview') return { notice: 'Hindsight：找到 ' + candidates.size + ' 条候选记忆，未注入。' };
     const rows = [...candidates.values()];
     const ids = choose && (mode === 'confirm' || mode === 'manual')
       ? await choose(rows) : rows.map(row => row.id);

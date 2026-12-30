@@ -3,7 +3,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export type Host = 'omp' | 'codex';
-export type Mode = 'confirm' | 'auto' | 'preview' | 'manual';
+const modes = ['confirm', 'auto', 'manual'] as const;
+export type Mode = (typeof modes)[number];
 export interface Settings {
   injectionMode: Mode;
   cooldownTurns: number;
@@ -23,7 +24,7 @@ export function settings(host: Host): Settings | undefined {
   if (cfg.enabled !== true) return;
   const { injectionMode = host === 'omp' ? 'confirm' : 'auto', cooldownTurns = 3,
     maxCandidates = 5 } = cfg;
-  if (!['confirm', 'auto', 'preview', 'manual'].includes(injectionMode) ||
+  if (!modes.includes(injectionMode) ||
       ![cooldownTurns, maxCandidates].every(Number.isSafeInteger) ||
       cooldownTurns < 0 || maxCandidates < 1) {
     throw new Error('Invalid smart-recall.json');

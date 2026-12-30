@@ -82,8 +82,8 @@ describe("Codex hook displayInjection", () => {
   });
 
   it("keeps notice-only and empty results unchanged", async () => {
-    expect(await runHook({ notice: "Hindsight：找到 2 条候选记忆，未注入。" })).toEqual({
-      systemMessage: "Hindsight：找到 2 条候选记忆，未注入。",
+    expect(await runHook({ notice: "没有匹配的记忆。" })).toEqual({
+      systemMessage: "没有匹配的记忆。",
     });
     expect(await runHook({})).toEqual({});
   });

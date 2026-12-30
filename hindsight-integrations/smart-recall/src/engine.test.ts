@@ -101,12 +101,6 @@ it('threads displayInjection only with approved context and leaves injection unc
   expect(new Set(contexts).size).toBe(1);
   expect(contexts[0]).toContain('content-A');
 
-  cfg.injectionMode = 'preview';
-  const preview = await ask('recall: queue');
-  expect(preview.context).toBeUndefined();
-  expect(preview.notice).toContain('2');
-  expect(preview).not.toHaveProperty('displayInjection');
-
   cfg.injectionMode = 'confirm';
   reset(input.host, input.sessionId);
   vi.mocked(connect).mockReturnValue({
@@ -151,14 +145,6 @@ it('auto deduplicates content, but allows revisions and reset', async () => {
   reset(input.host, input.sessionId);
   expect((await ask()).context).toContain('revision');
   expect(choose).not.toHaveBeenCalled();
-});
-
-it('preview returns a notice only, even on explicit request', async () => {
-  cfg.injectionMode = 'preview';
-  const result = await ask('recall: queue');
-  expect(result.notice).toContain('2');
-  expect(result.context).toBeUndefined();
-  expect(result.notice).not.toContain('content-A');
 });
 
 it('manual waits for an explicit query; Codex can use it without a dialog', async () => {

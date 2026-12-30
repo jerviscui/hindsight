@@ -86,6 +86,21 @@ const subCtx = (cwd: string, session: string) => ({
 });
 
 describe("OMP hooks", () => {
+  it.each(["off", "summary", "full"] as const)("keeps model context intact with displayInjection=%s", async (mode) => {
+    const core = fakeCore();
+    const context = "private memory";
+    core.getInjection.mockReturnValue(context);
+    const notify = vi.fn();
+    const hooks = createOmpHooks({ ...core, displayInjection: mode }, "omp", async () => {}, notify);
+    const result = await hooks.beforeAgentStart(
+      { type: "before_agent_start", reason: "prompt", prompt: "question", systemPrompt: [] }, "s"
+    );
+    expect(result?.message).toMatchObject({ content: context, display: mode === "full" });
+    if (mode === "summary") {
+      expect(notify).toHaveBeenCalledWith("Hindsight", "Coding Agent: injected 14 chars");
+    } else expect(notify).not.toHaveBeenCalled();
+  });
+
   it("awaits the main session start once, recalls each prompt, and injects a hidden message", async () => {
     let releaseStart = () => {};
     const startPromise = new Promise<void>((resolve) => {

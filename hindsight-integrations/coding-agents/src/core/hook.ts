@@ -58,6 +58,7 @@ import { resolveRecallTags } from "./retain-stamp";
 import { loadSessionContext, type SessionContextClient } from "./session-context";
 import { notesKey, startSync } from "./live-entry";
 import { commandHeaders } from "./header-command";
+import { injectionNotice } from "./injection-display";
 
 export interface HookEventFields {
   prompt?: string;
@@ -99,6 +100,10 @@ export interface HookSpec {
    *  independently of `autoInject`; hosts whose SessionStart already delivers it must leave this
    *  unset to avoid a duplicate read. */
   sessionContextOnFirstPrompt?: boolean;
+  /** Codex only: append cfg.displayInjection's user-visible rendering of the injected context
+   *  to the existing systemMessage notice. Other hosts leave this unset so their output is
+   *  unchanged. */
+  displayInjection?: boolean;
   /** For a host that only hands a TOOL hook's context to the model (Grok Build, #5467): the
    *  turn's context is stashed for the session instead of emitted, and the next event this
    *  accepts (a tool hook routed to the same entry) delivers it once through `emit`. */
@@ -657,5 +662,8 @@ export async function runHook(
     stashPendingContext(spec.harness, sessionId, context);
     context = undefined;
   }
-  if (context || output.notice) out(context, output.notice);
+  const notice = spec.displayInjection
+    ? injectionNotice(cfg.displayInjection, context, "Coding Agent", output.notice)
+    : output.notice;
+  if (context || notice) out(context, notice);
 }

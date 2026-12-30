@@ -1,3 +1,4 @@
+import { injectionNotice } from '../../coding-agents/src/core/injection-display';
 import { run, reset } from './engine';
 
 let data = '';
@@ -12,7 +13,12 @@ if (event.session_id && event.hook_event_name === 'SessionStart') {
     prompt: event.prompt ?? event.user_prompt ?? '',
   });
   process.stdout.write(JSON.stringify({
-    systemMessage: result.notice,
+    systemMessage: injectionNotice(
+      result.displayInjection,
+      result.context,
+      'Smart Recall',
+      result.notice
+    ),
     hookSpecificOutput: result.context
       ? { hookEventName: 'UserPromptSubmit', additionalContext: result.context }
       : undefined,

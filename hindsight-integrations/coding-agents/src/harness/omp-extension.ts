@@ -24,6 +24,7 @@ import { z } from "zod";
 import type { TransportTurn } from "../core/chat";
 import { diag } from "../core/diag";
 import { resolveHostMemory } from "../core/host-client";
+import { injectionNotice } from "../core/injection-display";
 import type { ToolSpec } from "../core/page-tools";
 import { RuntimeCore } from "../core/runtime";
 import {
@@ -151,9 +152,10 @@ export function toOmpTool(
  * never invoke these hooks.
  */
 export function createOmpHooks(
-  core: Pick<RuntimeCore, "onPrompt" | "getInjection" | "onTranscript" | "flush" | "onCompacted">,
+  core: Pick<RuntimeCore, "onPrompt" | "getInjection" | "onTranscript" | "flush" | "onCompacted" | "displayInjection">,
   harness: string,
-  startSession: () => Promise<void>
+  startSession: () => Promise<void>,
+  notify?: (title: string, message: string) => void
 ) {
   let sessionStartAwaited = false;
   return {
@@ -172,9 +174,12 @@ export function createOmpHooks(
         return undefined;
       }
       diag(harness, "inject_ok", { session: sessionId, chars: injection.length });
-      // A hidden custom message reaches the model as part of this turn without touching the
-      // system prompt (prefix-cache stability) or later extensions' prompt sections.
-      return { message: { customType: "hindsight", content: injection, display: false } };
+      const mode = core.displayInjection;
+      if (mode === "summary") {
+        const summary = injectionNotice(mode, injection, "Coding Agent");
+        if (summary) notify?.("Hindsight", summary);
+      }
+      return { message: { customType: "hindsight", content: injection, display: mode === "full" } };
     },
     async agentEnd(
       event: OmpAgentEndEvent,
@@ -328,7 +333,7 @@ export function createOmpExtension(
         let started: Promise<void> | undefined;
         const startSession = () => (started ??= core.seedIfCold(dir));
         ws = {
-          hooks: createOmpHooks(core, harness, startSession),
+          hooks: createOmpHooks(core, harness, startSession, notices.notify),
           tools: core.toolSpecs(),
           notices,
           startSession,

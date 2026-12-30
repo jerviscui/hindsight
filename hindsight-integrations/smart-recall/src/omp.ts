@@ -7,6 +7,7 @@
  * supplied and the engine never injects anything requiring confirmation.
  */
 import { createHash } from "node:crypto";
+import { injectionNotice } from "../../coding-agents/src/core/injection-display";
 import { reset, run } from "./engine";
 import type { Hit } from "./recall";
 
@@ -153,12 +154,19 @@ export default function createOmpExtension(pi: OmpExtensionAPI): void {
       choose,
     });
 
-    if (result.notice && ctx.hasUI !== false && typeof ctx.ui?.notify === "function") {
-      ctx.ui.notify(result.notice, "info");
+    const full = result.displayInjection === "full" && !!result.context;
+    const notice = injectionNotice(
+      result.displayInjection,
+      result.context,
+      "Smart Recall",
+      result.notice
+    );
+    if (!full && notice && ctx.hasUI !== false && typeof ctx.ui?.notify === "function") {
+      ctx.ui.notify(notice, "info");
     }
     if (!result.context) return undefined;
     return {
-      message: { customType: "hindsight", content: result.context, display: false },
+      message: { customType: "hindsight", content: result.context, display: full },
     };
   });
 

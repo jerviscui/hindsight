@@ -14,7 +14,11 @@ export interface Input {
   prompt: string;
   choose?: (rows: Hit[]) => Promise<string[] | undefined>;
 }
-interface Output { context?: string; notice?: string }
+interface Output {
+  context?: string;
+  notice?: string;
+  displayInjection?: 'off' | 'summary' | 'full';
+}
 interface State {
   scope: string;
   turn: number;
@@ -108,8 +112,8 @@ export async function run(input: Input): Promise<Output> {
     state.injected = [...injected];
     save(file, state);
     if (!texts.length) return {};
-    const body = formatRecallFallback(texts, RECALL_INJECT_LEAD);
-    return { context: buildSystemInjection(body, { writeTools: source.writeTools }) };
+    const context = buildSystemInjection(formatRecallFallback(texts, RECALL_INJECT_LEAD), { writeTools: source.writeTools });
+    return source.displayInjection ? { context, displayInjection: source.displayInjection } : { context };
   } catch {
     // Hooks must not block the user's request or expose HTTP errors containing private data.
     return { notice: 'Smart Recall 失败，已跳过注入。请检查配置或服务连接。' };

@@ -144,6 +144,31 @@ describe("recall.connect", () => {
     });
   });
 
+  it("exposes resolved displayInjection from coding-agent config and harness overrides", async () => {
+    const dir = tempDir();
+    const globalConnect = await loadConnect({
+      apiUrl: "http://hindsight.test",
+      bankId: "bank",
+      displayInjection: "summary",
+    });
+    expect(globalConnect("omp", uniqueSession("omp"), dir)!.displayInjection).toBe("summary");
+
+    const overrideConnect = await loadConnect({
+      apiUrl: "http://hindsight.test",
+      bankId: "bank",
+      displayInjection: "summary",
+      harnesses: {
+        omp: { displayInjection: "full" },
+        codex: { displayInjection: "off" },
+      },
+    });
+    expect(overrideConnect("omp", uniqueSession("omp"), dir)!.displayInjection).toBe("full");
+    expect(overrideConnect("codex", uniqueSession("codex"), dir)!.displayInjection).toBe("off");
+
+    const defaultConnect = await loadConnect({ apiUrl: "http://hindsight.test", bankId: "bank" });
+    expect(defaultConnect("omp", uniqueSession("omp"), dir)!.displayInjection).toBe("off");
+  });
+
   it("keeps a recallOptions query_timestamp pinned ahead of the local clock", async () => {
     const connect = await loadConnect({
       apiUrl: "http://hindsight.test",

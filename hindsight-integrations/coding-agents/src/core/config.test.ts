@@ -894,6 +894,30 @@ describe("pageSearchMinScores", () => {
   });
 });
 
+describe("displayInjection", () => {
+  it.each(["off", "summary", "full"] as const)("keeps a valid %s value", (mode) => {
+    expect(resolveConfig({ displayInjection: mode }).displayInjection).toBe(mode);
+  });
+
+  it("defaults to off when unset or invalid", () => {
+    expect(resolveConfig({}).displayInjection).toBe("off");
+    expect(resolveConfig({ displayInjection: "verbose" } as never).displayInjection).toBe("off");
+  });
+
+  it("applies a harness override over the global setting", () => {
+    writeJson(globalCfg, {
+      displayInjection: "summary",
+      harnesses: {
+        "claude-code": { displayInjection: "full" },
+        opencode: { displayInjection: "off" },
+      },
+    });
+    expect(loadConfig({ path: globalCfg, harness: "claude-code" }).displayInjection).toBe("full");
+    expect(loadConfig({ path: globalCfg, harness: "opencode" }).displayInjection).toBe("off");
+    expect(loadConfig({ path: globalCfg, harness: "codex" }).displayInjection).toBe("summary");
+  });
+});
+
 describe("injectQueryStrip (#7063)", () => {
   it("defaults to none and drops invalid entries", () => {
     expect(resolveConfig({}).injectQueryStrip).toEqual([]);

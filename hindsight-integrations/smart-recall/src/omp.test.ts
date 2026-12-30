@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { injectionNotice } from "../../coding-agents/src/core/injection-display";
 import type { Hit } from "./recall";
 
 const { run, reset } = vi.hoisted(() => ({ run: vi.fn(), reset: vi.fn() }));
@@ -198,6 +199,68 @@ describe("OMP extension", () => {
 
     expect(run).not.toHaveBeenCalled();
     expect(formDialog).not.toHaveBeenCalled();
+  });
+
+  it("notifies a summary notice while keeping the model message hidden", async () => {
+    const notify = vi.fn();
+    const { api, handlers } = fakeOmp();
+    createOmpExtension(api);
+    run.mockResolvedValue({
+      context: "APPROVED CONTEXT",
+      displayInjection: "summary",
+      notice: "Selected 1 of 2 memories.",
+    });
+
+    const result = await handlers.before_agent_start!(
+      promptEvent(),
+      mainCtx({ hasUI: true, ui: { notify } })
+    );
+
+    expect(notify).toHaveBeenCalledWith(
+      injectionNotice("summary", "APPROVED CONTEXT", "Smart Recall", "Selected 1 of 2 memories."),
+      "info"
+    );
+    expect(result).toEqual({
+      message: { customType: "hindsight", content: "APPROVED CONTEXT", display: false },
+    });
+  });
+
+  it("displays full context natively without an extra notify", async () => {
+    const notify = vi.fn();
+    const { api, handlers } = fakeOmp();
+    createOmpExtension(api);
+    run.mockResolvedValue({ context: "APPROVED CONTEXT", displayInjection: "full" });
+
+    const result = await handlers.before_agent_start!(
+      promptEvent(),
+      mainCtx({ hasUI: true, ui: { notify } })
+    );
+
+    expect(notify).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      message: { customType: "hindsight", content: "APPROVED CONTEXT", display: true },
+    });
+  });
+
+  it("keeps existing notices and hidden context when displayInjection is off", async () => {
+    const notify = vi.fn();
+    const { api, handlers } = fakeOmp();
+    createOmpExtension(api);
+    run.mockResolvedValue({
+      context: "APPROVED CONTEXT",
+      displayInjection: "off",
+      notice: "Selected 1 of 2 memories.",
+    });
+
+    const result = await handlers.before_agent_start!(
+      promptEvent(),
+      mainCtx({ hasUI: true, ui: { notify } })
+    );
+
+    expect(notify).toHaveBeenCalledWith("Selected 1 of 2 memories.", "info");
+    expect(result).toEqual({
+      message: { customType: "hindsight", content: "APPROVED CONTEXT", display: false },
+    });
   });
 
   it("shows notices via UI without returning them as model context, and resets on compact/clear", async () => {

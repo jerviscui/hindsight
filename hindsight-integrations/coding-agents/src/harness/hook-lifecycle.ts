@@ -113,6 +113,7 @@ const codexPrompt: HookSpec = {
   // Codex adds SessionStart `additionalContext` as developer context, and re-runs SessionStart
   // with `source: "compact"` after a compaction (learn.chatgpt.com/docs/hooks).
   sessionStartReachesModel: true,
+  displayInjection: true,
   parse: (ev) => ({
     prompt: (ev.prompt as string | undefined) ?? (ev.user_prompt as string | undefined),
     cwd: ev.cwd as string | undefined,
@@ -380,7 +381,7 @@ export const HOOK_HARNESSES: Record<HookHarnessName, HookHarnessSpec> = {
         whenThoughts: true,
       },
     ],
-    sessionStart: standardSessionStart("codex"),
+    sessionStart: { ...standardSessionStart("codex"), displayInjection: true },
     prompt: codexPrompt,
     retain: {
       hostTimeoutSec: 60,

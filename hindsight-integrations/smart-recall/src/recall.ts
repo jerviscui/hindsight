@@ -112,6 +112,7 @@ export function connect(
   scopeKey: string;
   writeTools: boolean;
   injectQueryStrip: string[];
+  displayInjection?: "off" | "summary" | "full";
   recall: (query: string) => Promise<Hit[]>;
 } | undefined {
   const sessionRoot = sessionRootDir(host, sessionId, cwd);
@@ -193,6 +194,7 @@ export function connect(
     scopeKey,
     writeTools: cfg.writeTools,
     injectQueryStrip: cfg.injectQueryStrip,
+    displayInjection: cfg.displayInjection,
     recall,
   };
 }

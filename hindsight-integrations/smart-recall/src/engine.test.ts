@@ -62,6 +62,48 @@ it('cancel and empty submit inject nothing and leave candidates eligible next qu
   expect(choose).toHaveBeenNthCalledWith(3, [hit('A'), hit('B')]);
 });
 
+it('threads displayInjection only with approved context and leaves injection unchanged', async () => {
+  cfg.injectionMode = 'confirm';
+  choose.mockResolvedValue(['A']);
+  const contexts: string[] = [];
+  for (const displayInjection of ['off', 'summary', 'full'] as const) {
+    reset(input.host, input.sessionId);
+    vi.mocked(connect).mockReturnValue({
+      bankId: 'bank',
+      scopeKey: 'scope',
+      writeTools: false,
+      injectQueryStrip: [],
+      displayInjection,
+      recall,
+    });
+    const result = await ask();
+    expect(result.displayInjection).toBe(displayInjection);
+    expect(result.notice).toBeUndefined();
+    contexts.push(result.context!);
+  }
+  expect(new Set(contexts).size).toBe(1);
+  expect(contexts[0]).toContain('content-A');
+
+  cfg.injectionMode = 'preview';
+  const preview = await ask('recall: queue');
+  expect(preview.context).toBeUndefined();
+  expect(preview.notice).toContain('2');
+  expect(preview).not.toHaveProperty('displayInjection');
+
+  cfg.injectionMode = 'confirm';
+  reset(input.host, input.sessionId);
+  vi.mocked(connect).mockReturnValue({
+    bankId: 'bank',
+    scopeKey: 'scope',
+    writeTools: false,
+    injectQueryStrip: [],
+    displayInjection: 'full',
+    recall,
+  });
+  choose.mockResolvedValueOnce(undefined);
+  expect(await ask()).toEqual({});
+});
+
 it('does not persist stale skipped state', async () => {
   const scope = createHash('sha256').update('scope:confirm').digest('hex');
   const file = join(tmpdir(), 'hindsight-smart-recall',

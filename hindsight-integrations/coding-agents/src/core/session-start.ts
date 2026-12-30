@@ -50,6 +50,7 @@ import {
   writeSessionCache,
 } from "./session-cache";
 import { commandHeaders } from "./header-command";
+import { injectionNotice } from "./injection-display";
 
 /** Minimal client shape `buildSessionStartContext` needs. */
 interface SeedContextClient {
@@ -200,6 +201,9 @@ export interface SessionStartHookSpec {
   ensureMcpRegistration?: (cwd: string) => string | undefined;
   /** The host paints terminal color codes in `systemMessage` — see HookSpec.color (#6502). */
   color?: boolean;
+  /** Codex only: append cfg.displayInjection's user-visible rendering of `additionalContext`
+   *  to the existing `systemMessage`. Other hosts leave this unset so their output is unchanged. */
+  displayInjection?: boolean;
 }
 
 /**
@@ -603,6 +607,14 @@ export async function runSessionStartHook(
     if (spec.deferContextToToolHook && out.additionalContext && sessionId) {
       stashPendingContext(harness, sessionId, out.additionalContext);
       out.additionalContext = undefined;
+    }
+    if (spec.displayInjection) {
+      out.systemMessage = injectionNotice(
+        cfg.displayInjection,
+        out.additionalContext,
+        "Coding Agent",
+        out.systemMessage
+      );
     }
     // What the prompt hook reads from this start: a new bank (defer one reflect), and whether the
     // preamble went out from here, so turn 1 need not send its tool guide again (#7222). Merged into

@@ -140,6 +140,10 @@ export class RuntimeCore {
     });
   }
 
+  get displayInjection(): Config["displayInjection"] {
+    return this.cfg.displayInjection;
+  }
+
   get writeBackEnabled(): boolean {
     return this.cfg.retainSessions;
   }

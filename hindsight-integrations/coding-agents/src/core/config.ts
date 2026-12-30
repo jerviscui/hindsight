@@ -206,6 +206,12 @@ export interface RawConfig {
    *  successful memory injection. Failure lines and the model's context are unchanged (default true;
    *  #7530 — Codex renders every hook notice as a warning box). */
   showHookNotices?: boolean;
+  /** How much injected memory the existing session notice carries (default "off"):
+   *    "off"     — unchanged notices, no injected text
+   *    "summary" — character count and source appended to the notice
+   *    "full"    — the injected context appended to the notice
+   *  Global or per `harnesses.<name>`; invalid values fall back to "off". File-only: no env var. */
+  displayInjection?: "off" | "summary" | "full";
   /** false = the agent is never told to call the two tools that write to the bank
    *  (`hindsight_capture_initiative`, `hindsight_ingest_document`), and they are not registered —
    *  for a host that denies them, so the guide does not contradict the host (default true; #6487). */
@@ -470,6 +476,7 @@ export interface Config {
   autoInject: AutoInject;
   autoInjectEveryTurns: number;
   showHookNotices: boolean;
+  displayInjection: "off" | "summary" | "full";
   writeTools: boolean;
   pageSearchLimit: number;
   pageSearchMinScores?: PageSearchMinScores;
@@ -933,6 +940,12 @@ export function resolveConfig(raw: RawConfig = {}): Config {
     autoInject: resolveAutoInject(raw),
     autoInjectEveryTurns: Math.max(0, Math.floor(raw.autoInjectEveryTurns || 0)),
     showHookNotices: raw.showHookNotices !== false,
+    displayInjection:
+      raw.displayInjection === "summary" ||
+      raw.displayInjection === "full" ||
+      raw.displayInjection === "off"
+        ? raw.displayInjection
+        : "off",
     writeTools: raw.writeTools !== false,
     pageSearchLimit: raw.pageSearchLimit || DEFAULT_PAGE_SEARCH_LIMIT,
     pageSearchMinScores: resolvePageSearchMinScores(raw.pageSearchMinScores),
@@ -1293,6 +1306,8 @@ const BANK_OVERRIDE_EXCLUDED = [
   // rule could never take effect, so strip it rather than let it read as effective.
   "keepToolInputs",
   "retainActions",
+  // Presentation-only and process-wide: only the top level and `harnesses.<name>` set it.
+  "displayInjection",
 ] as const;
 
 /**

@@ -1,0 +1,20 @@
+{
+  "name": "hindsight-smart-recall",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "hindsight-smart-recall": "dist/cli.js" },
+  "files": ["dist", "smart-recall.example.json"],
+  "scripts": {
+    "build": "tsup src/omp.ts src/codex-hook.ts src/cli.ts --target node18 --format esm --no-splitting",
+    "prepack": "npm run build",
+    "check": "tsc --noEmit",
+    "test": "vitest run src"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.12"
+  }
+}

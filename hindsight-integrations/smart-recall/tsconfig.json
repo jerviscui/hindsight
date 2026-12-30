@@ -1,0 +1,12 @@
+{
+  "extends": "../coding-agents/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "rootDir": "..",
+    "outDir": "dist"
+  },
+  "include": [
+    "src"
+  ]
+}

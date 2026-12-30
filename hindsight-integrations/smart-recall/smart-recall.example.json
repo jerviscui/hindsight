@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "cooldownTurns": 3,
+  "maxCandidates": 5,
+  "harnesses": {
+    "omp": {
+      "injectionMode": "confirm"
+    },
+    "codex": {
+      "injectionMode": "auto"
+    }
+  }
+}

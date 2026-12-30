@@ -56,6 +56,8 @@ export const DEFAULT_DAEMON_PROFILE = "coding-agent";
 /** Incremental git-sync settings (see core/sync.ts). */
 /** The config file's shape — every field optional; omitted fields take the documented default. */
 export interface RawConfig {
+  /** Install and refresh companion skills. Global or per harness, never per project. */
+  installSkills?: boolean;
   /** Where memory lives. All three modes speak the same HTTP API; they differ only in who runs it:
    *   "cloud"       — Hindsight Cloud (the default `apiUrl`)
    *   "self-hosted" — a Hindsight server you run; set `apiUrl` to it
@@ -436,6 +438,7 @@ export interface RawConfig {
 
 /** Fully-resolved config: every field present. */
 export interface Config {
+  installSkills: boolean;
   serverMode: "cloud" | "self-hosted" | "daemon";
   /** The EFFECTIVE base URL. In daemon mode this is already 127.0.0.1:{apiPort}, so every caller
    *  that builds a client keeps working without knowing which mode is active. */
@@ -946,6 +949,7 @@ export function resolveConfig(raw: RawConfig = {}): Config {
       raw.displayInjection === "off"
         ? raw.displayInjection
         : "off",
+    installSkills: raw.installSkills !== false,
     writeTools: raw.writeTools !== false,
     pageSearchLimit: raw.pageSearchLimit || DEFAULT_PAGE_SEARCH_LIMIT,
     pageSearchMinScores: resolvePageSearchMinScores(raw.pageSearchMinScores),
@@ -1308,6 +1312,8 @@ const BANK_OVERRIDE_EXCLUDED = [
   "retainActions",
   // Presentation-only and process-wide: only the top level and `harnesses.<name>` set it.
   "displayInjection",
+  // A host's skill directory is shared across all its projects.
+  "installSkills",
 ] as const;
 
 /**

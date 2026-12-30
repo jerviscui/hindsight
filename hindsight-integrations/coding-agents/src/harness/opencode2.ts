@@ -163,7 +163,7 @@ export async function wireOpencode2Runtime(
     for (const spec of core.toolSpecs()) draft.add(toOpencode2Tool(spec));
   });
 
-  await registerCompanionSkill(ctx, harness);
+  if (core.installSkills !== false) await registerCompanionSkill(ctx, harness);
 
   // Sessions THIS plugin instance owns, as a verdict per session id (true = ours). See the event
   // loop below for why the write-back cannot do without it.

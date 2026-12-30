@@ -288,6 +288,6 @@ export function createAmpPlugin(
     amp.onDispose?.(() => hooks.dispose());
     // Not awaited: Amp waits for every plugin to load, and its first skill reply was measured at
     // 1.5 s. The skills only need to be there by the time the agent looks for them.
-    void registerSkills(amp, harness);
+    if (core.installSkills !== false) void registerSkills(amp, harness);
   };
 }

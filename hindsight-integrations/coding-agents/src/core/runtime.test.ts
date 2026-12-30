@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, utimesSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveConfig } from "./config";
 import type { HindsightClient } from "./hindsight";
 import { RuntimeCore } from "./runtime";
+import { SKILL_NAMES } from "./skill-dirs";
+import * as skillSync from "./skill-sync";
 
 // The replay builds its own client per orphan bank (core/retain-hook.ts); hand it this stub.
 const replayRetain = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => {}));
@@ -39,6 +41,30 @@ vi.mock("./session-start", async (importOriginal) => {
 });
 
 describe("RuntimeCore", () => {
+  it("respects the OMP skill opt-out on session start, including after manual removal", async () => {
+    const home = mkdtempSync(join(tmpdir(), "omp-skill-"));
+    const sync = skillSync.syncCompanionSkill;
+    const isolated = vi.spyOn(skillSync, "syncCompanionSkill").mockImplementation(
+      (harness, opts) => sync(harness, { ...opts, home })
+    );
+    const start = async (installSkills?: boolean) => {
+      const cfg = resolveConfig({ installSkills, autoSeed: false, autoUpdate: false, sessionsApi: false });
+      const client = { listPages: async () => ({ items: [] }) } as unknown as HindsightClient;
+      await new RuntimeCore(client, "bank-1", cfg, "omp", home).seedIfCold(home);
+    };
+    const skills = join(home, ".omp", "agent", "skills");
+    try {
+      await start();
+      for (const name of SKILL_NAMES) expect(existsSync(join(skills, name, "SKILL.md"))).toBe(true);
+      rmSync(skills, { recursive: true });
+      await start(false);
+      expect(existsSync(skills)).toBe(false);
+    } finally {
+      isolated.mockRestore();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it("uses the shared prompt lifecycle and consumes the new-bank reflect deferral once", async () => {
     const client = {
       listDocumentIds: vi.fn(async () => new Set(["git:existing"])),

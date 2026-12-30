@@ -1376,7 +1376,12 @@ docker run -d -p 8888:8888 -p 9999:9999 -e HINDSIGHT_API_LLM_PROVIDER=gemini \
 
 ## Companion skill (generated)
 
-Every skills-capable host gets two skills, so the one the agent loads most often stays short:
+Set `"installSkills": false` in `~/.hindsight/coding-agent.json` globally or under a host
+such as `harnesses.omp` to skip companion skill installation, session-start sync and registration.
+This leaves existing copies untouched, including on uninstall. A host may still discover a copy
+in a shared skills directory. Memory tools and hooks are independent of this option.
+
+By default every skills-capable host gets two skills, so the one the agent loads most often stays short:
 `hindsight-coding-agent` (everyday use: storing, finding and correcting memory) and
 `hindsight-coding-agent-setup` (install, configuration, diagnostics). **Both are generated — do not
 edit `skill/`.** This file is the single source: the regions between `<!-- skill:begin -->` and

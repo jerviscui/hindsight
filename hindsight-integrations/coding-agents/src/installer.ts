@@ -388,6 +388,7 @@ function skillsBaseFor(c: InstallCtx, harness: string): string {
  * the skill before their first own log, and an unprefixed line would render under the PREVIOUS
  * harness's group in the CLI output. */
 function installSkill(c: InstallCtx, harness: string): void {
+  if (!loadConfig({ path: hindsightConfigPath(c), harness }).installSkills) return;
   const src = join(c.pkgRoot, "skill");
   if (!existsSync(join(src, SKILL_NAMES[0], "SKILL.md"))) return;
   const skillsBase = skillsBaseFor(c, harness);
@@ -399,6 +400,7 @@ function installSkill(c: InstallCtx, harness: string): void {
 }
 
 function uninstallSkill(c: InstallCtx, harness: string): void {
+  if (!loadConfig({ path: hindsightConfigPath(c), harness }).installSkills) return;
   for (const name of SKILL_NAMES) {
     const dst = join(skillsBaseFor(c, harness), name);
     // Plus any copy a killed sync left beside it — deleted, never restored as a sync would.

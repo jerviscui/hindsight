@@ -2173,6 +2173,28 @@ describe("OMP installer", () => {
   const extensionPath = (ctx: InstallCtx) =>
     join(ctx.home, ".omp", "agent", "extensions", "hindsight-coding-agents.js");
 
+  it("installs the OMP extension without managing either skill when opted out", () => {
+    const ctx = makeCtx();
+    ctx.pkgRoot = join(ctx.home, "pkg");
+    for (const name of SKILL_NAMES) {
+      const dir = join(ctx.pkgRoot, "skill", name);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "SKILL.md"), "packaged");
+    }
+    mkdirSync(join(ctx.home, ".hindsight"), { recursive: true });
+    writeFileSync(join(ctx.home, ".hindsight", "coding-agent.json"),
+      JSON.stringify({ installSkills: true, harnesses: { omp: { installSkills: false } } }));
+    const base = join(ctx.home, ...SKILL_DIRS.omp);
+    const own = join(base, SKILL_NAMES[0], "SKILL.md");
+    mkdirSync(dirname(own), { recursive: true });
+    writeFileSync(own, "local");
+    expect(run(["install", "omp"], ctx)).toBe(0);
+    expect(existsSync(extensionPath(ctx))).toBe(true);
+    expect(existsSync(join(base, SKILL_NAMES[1]))).toBe(false);
+    expect(run(["uninstall", "omp"], ctx)).toBe(0);
+    expect(readFileSync(own, "utf8")).toBe("local");
+  });
+
   it("writes a marker-bearing dynamic-import shim discovered by OMP and leaves config.yml alone", () => {
     const ctx = makeCtx();
     const config = join(ctx.home, ".omp", "agent", "config.yml");

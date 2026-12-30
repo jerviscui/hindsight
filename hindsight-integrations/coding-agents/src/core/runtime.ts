@@ -131,6 +131,7 @@ export class RuntimeCore {
       reflectIncludeSources: this.cfg.reflectIncludeSources,
       toolGuideExtra: this.cfg.toolGuideExtra,
       writeTools: this.cfg.writeTools,
+      pagesEnabled: this.cfg.pagesEnabled,
       stampFor: () =>
         buildRetainStamp(this.cfg, {
           directory: this.projectDir,
@@ -256,7 +257,7 @@ export class RuntimeCore {
     // restart while a session lives on, and a fresh counter re-sent the preamble into the resumed
     // session's transcript after every restart (#7039).
     if (output.turns === 1) {
-      blocks.push(buildPagesPreamble(output.pages, toolGuideOpts(this.cfg)));
+      if (this.cfg.pagesEnabled) blocks.push(buildPagesPreamble(output.pages, toolGuideOpts(this.cfg)));
       const pinned = await loadSessionContext(this.client, this.cfg.sessionContext, this.harness);
       if (pinned) blocks.push(pinned);
     }

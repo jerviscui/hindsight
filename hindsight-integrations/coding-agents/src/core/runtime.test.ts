@@ -107,6 +107,23 @@ describe("RuntimeCore", () => {
     expect(runtime.getInjection(a)).toBeUndefined();
   });
 
+  it("omits page tools, first-turn guide and refreshes when pages are disabled", async () => {
+    const client = { listPages: vi.fn(), searchPages: vi.fn() } as unknown as HindsightClient;
+    const runtime = new RuntimeCore(client, "bank-1", resolveConfig({
+      pagesEnabled: false, autoInject: "pages", sessionsApi: false,
+    }));
+    const names = runtime.toolSpecs().map((t) => t.name);
+    expect(names).toContain("hindsight_reflect");
+    expect(names).not.toContain("hindsight_search_pages");
+    const id = randomUUID();
+    for (const prompt of ["first topic", "second topic"]) {
+      await runtime.onPrompt(id, prompt);
+      expect(runtime.getInjection(id)).toBeUndefined();
+    }
+    expect(client.listPages).not.toHaveBeenCalled();
+    expect(client.searchPages).not.toHaveBeenCalled();
+  });
+
   it("treats a compaction as a new session start: memory and preamble come back (#6527)", async () => {
     const client = {
       listDocumentIds: vi.fn(async () => new Set(["git:existing"])),

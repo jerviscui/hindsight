@@ -53,6 +53,22 @@ vi.mock("./config", async (importOriginal) => {
 const listPagesOk = async () => ({ items: [{ id: "p1", name: "Component map" }] });
 
 describe("buildSessionStartContext", () => {
+  it("keeps pinned mental models but skips pages and their guide", async () => {
+    const client = {
+      listDocumentIds: async () => new Set(["git:a"]), listPages: vi.fn(listPagesOk),
+      getPage: vi.fn(), getMentalModel: async () => ({ content: "standing rules" }),
+    };
+    const out = await buildSessionStartContext({
+      cwd: "/repo/dir", bankId: "bank-1", harness: "codex", client,
+      cfg: resolveConfig({ autoSeed: false, pagesEnabled: false,
+        sessionContext: ["page:guide", "mental_model:rules"] }),
+    });
+    expect(out.additionalContext).toContain("standing rules");
+    expect(out.additionalContext).not.toContain("<hindsight_pages>");
+    expect(client.listPages).not.toHaveBeenCalled();
+    expect(client.getPage).not.toHaveBeenCalled();
+  });
+
   it("can hide the bank banner while keeping context and actionable warnings", async () => {
     const args = {
       cwd: "/repo/dir",

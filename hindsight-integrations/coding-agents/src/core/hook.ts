@@ -231,14 +231,15 @@ async function reflectFallback(
   harness: string,
   prompt: string,
   client: HookClient,
-  timeoutMs: number
+  timeoutMs: number,
+  pagesEnabled: boolean
 ): Promise<string | null | undefined> {
   // Page search and recall share ONE retrieval budget after reflect fails, rather than each
   // spending a full injectTimeoutMs and doubling the time added to the host's hook window.
   const deadline = Date.now() + timeoutMs;
   const remaining = () => Math.max(deadline - Date.now(), 1);
   return (
-    (await injectPages(harness, prompt, client, remaining(), "reflect_fallback_pages")) ??
+    (pagesEnabled ? await injectPages(harness, prompt, client, remaining(), "reflect_fallback_pages") : null) ??
     // Event name predates the `injectRecall` rename and is kept: it is a logged contract that
     // other tools read, so renaming it would silently break them.
     (await injectRecall(harness, prompt, client, remaining(), "reflect_fallback_observations"))
@@ -324,7 +325,8 @@ export async function buildHookOutput(args: {
   // A live session has no memory tools (see mcp-server.ts): no roster or tool guide to refresh.
   const live = isLive(cfg, harness);
   const cadence = cfg.pageRefreshEveryTurns;
-  const stale = !live && (!cached.pages || (cadence > 0 && turns - cached.pages.atTurn >= cadence));
+  const stale = cfg.pagesEnabled && !live &&
+    (!cached.pages || (cadence > 0 && turns - cached.pages.atTurn >= cadence));
   const rosterT0 = Date.now();
   const roster = stale
     ? client
@@ -443,14 +445,14 @@ export async function buildHookOutput(args: {
         query: prompt.slice(0, 80),
       });
       if (e instanceof ReflectError && e.fallbackEligible) {
-        fallback = await reflectFallback(harness, query, client, cfg.injectTimeoutMs);
+        fallback = await reflectFallback(harness, query, client, cfg.injectTimeoutMs, cfg.pagesEnabled);
         // The fallback body is cached exactly like a reflect answer: injected once, not retried.
         if (fallback) reflectAnswer = fallback;
       }
     }
   }
 
-  let pages = cached.pages?.list ?? [];
+  let pages = cfg.pagesEnabled ? cached.pages?.list ?? [] : [];
   if (roster) {
     const got = await roster;
     if ("list" in got) {
@@ -471,7 +473,7 @@ export async function buildHookOutput(args: {
     reflectAttempts,
     injectedAtTurn: reflectRanThisTurn ? turns : cached.injectedAtTurn,
     sessionContextRead: readPinnedContext ? true : cached.sessionContextRead,
-    pages: { atTurn: stale ? turns : (cached.pages?.atTurn ?? turns), list: pages },
+    pages: cfg.pagesEnabled ? { atTurn: stale ? turns : (cached.pages?.atTurn ?? turns), list: pages } : undefined,
   } satisfies SessionCache);
 
   const blocks: string[] = [];
@@ -489,7 +491,7 @@ export async function buildHookOutput(args: {
   // hindsight_search_pages when a question warrants it — an unprompted injection on
   // every turn (even a plain "yes") read as phantom research. The roster below keeps the tool
   // and the page names in front of the agent.
-  if (!live && cadence > 0 && turns % cadence === 0 && !(turns === 1 && preambleOnFirstTurn)) {
+  if (cfg.pagesEnabled && !live && cadence > 0 && turns % cadence === 0 && !(turns === 1 && preambleOnFirstTurn)) {
     // The full guide goes out once per session: in the preamble the model got before turn 1 (plugin
     // hosts, and hook hosts whose SessionStart text reaches it), else in the FIRST refresh. Later
     // refreshes are one line: re-sending ~5 KB the model already has was 90% of each block (#6597).
@@ -654,7 +656,7 @@ export async function runHook(
   // Mid-session heal: a bank with ZERO pages means the engine never built it (e.g. the session
   // predates the install, so no SessionStart and the first-prompt net already passed). Fire the
   // idempotent engine — the per-bank lock makes repeats free while it builds.
-  if (cfg.autoSeed !== false && client.pagesSupported !== false && output.pages.length === 0) {
+  if (cfg.pagesEnabled && cfg.autoSeed !== false && client.pagesSupported !== false && output.pages.length === 0) {
     startBackgroundSeed(cwd, { limit: cfg.seedLimit, harness: spec.harness });
   }
   let context = [liveNotes, output.context].filter(Boolean).join("\n\n") || undefined;

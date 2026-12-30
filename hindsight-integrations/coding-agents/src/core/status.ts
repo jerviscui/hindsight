@@ -60,13 +60,14 @@ function commitCount(repoDir: string): number | null {
 export async function syncStatus(
   client: StatusClient,
   bank: string,
-  repoDir?: string
+  repoDir?: string,
+  pagesEnabled = true
 ): Promise<SyncStatus> {
   const gitIds = await client.listDocumentIds("source:git", "all_strict");
   const chatIds = await client
     .listDocumentIds("source:chat", "all_strict")
     .catch(() => new Set<string>());
-  const pages = parsePageList(await client.listPages().catch(() => null));
+  const pages = pagesEnabled ? parsePageList(await client.listPages().catch(() => null)) : [];
   const activeOps = await client.activeOperations().catch(() => null);
   const uploads = await client
     .listDocumentIds("source:upload", "all_strict")
@@ -119,7 +120,7 @@ export async function syncStatus(
     // legacy bank/retain pipeline, so page absence must not make syncStatus permanently false.
     synced:
       gitlogPresent &&
-      (client.pagesSupported === false || pages.length > 0) &&
+      (!pagesEnabled || client.pagesSupported === false || pages.length > 0) &&
       (activeOps ?? 0) === 0,
   };
 }

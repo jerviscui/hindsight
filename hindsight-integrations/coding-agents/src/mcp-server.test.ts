@@ -52,6 +52,14 @@ describe("selectTools", () => {
     ]);
   });
 
+  it("removes page reads and initiative writes without disabling document ingestion", () => {
+    const tools = selectTools(resolveConfig({ pagesEnabled: false }), stubClient, "b");
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "hindsight_diagnose", "hindsight_ingest_document", "hindsight_reflect", "hindsight_sync_status",
+    ]);
+    expect(tools.map((t) => t.description).join(" ")).not.toContain("hindsight_search_pages");
+  });
+
   it("returns the eight hindsight_* tool specs when enabled", () => {
     const cfg = resolveConfig({});
     const tools = selectTools(cfg, stubClient, "b");

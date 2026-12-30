@@ -530,6 +530,20 @@ describe("buildHookOutput", () => {
     const serverError = () => new ReflectError("reflect 502 bad gateway", 502, false);
     const HIT = { id: "kp-1", name: "Upload retries", snippet: "200ms  jitter\nwindow" };
 
+    it("falls back directly to recall when pages are disabled", async () => {
+      const client = makeClient({
+        reflect: async () => { throw timedOut(); },
+        recallObservations: async () => ["Recovered observation"],
+      });
+      const out = await buildHookOutput({
+        harness: "codex", prompt: "why?", cacheFile, client,
+        cfg: resolveConfig({ pagesEnabled: false, autoInject: "reflect" }),
+      });
+      expect(out.context).toContain("Recovered observation");
+      expect(client.searchPages).not.toHaveBeenCalled();
+      expect(client.listPages).not.toHaveBeenCalled();
+    });
+
     it.each([undefined, 2000, 15000])(
       "shares injectTimeoutMs=%s across page search and recall after reflect times out",
       async (injectTimeoutMs) => {

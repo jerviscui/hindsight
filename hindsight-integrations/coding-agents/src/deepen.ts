@@ -163,6 +163,7 @@ async function main() {
       });
 
     await client.configureBank({
+      pagesEnabled: cfg.pagesEnabled,
       pageTrigger: buildPageTrigger(cfg),
       pages: cfg.pages,
       customPages: cfg.customPages,

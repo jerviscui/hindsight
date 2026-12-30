@@ -81,6 +81,12 @@ const SOURCES_NOTE =
   "the note it came from.";
 
 const WRITE_TOOL_NAMES = new Set(["hindsight_capture_initiative", "hindsight_ingest_document"]);
+const PAGE_TOOL_NAMES: Record<string, true> = {
+  hindsight_search_pages: true,
+  hindsight_list_pages: true,
+  hindsight_read_page: true,
+  hindsight_capture_initiative: true,
+};
 
 export interface ToolSpec {
   name: string;
@@ -215,8 +221,10 @@ export function buildPageTools(
     toolGuideExtra?: string;
     /** cfg.writeTools: false leaves out the two tools that write to the bank (#6487). */
     writeTools?: boolean;
+    pagesEnabled?: boolean;
   } = {}
 ): ToolSpec[] {
+  const pagesEnabled = opts.pagesEnabled !== false;
   const extra = opts.toolGuideExtra?.trim();
   const crediting = extra ? `${CREDIT_REMINDER} ${extra}` : CREDIT_REMINDER;
   const tools: ToolSpec[] = [
@@ -224,15 +232,16 @@ export function buildPageTools(
       name: "hindsight_sync_status",
       description:
         "Report whether this repo's memory bank is in sync: gitlog seed present, how much recent " +
-        "history has been deepened with full diffs, conversations ingested, pages " +
-        "created, and extractions still running. `synced: true` means the seeded memory is fully " +
+        "history has been deepened with full diffs, conversations ingested, " +
+        (pagesEnabled ? "pages created, " : "") +
+        "and extractions still running. `synced: true` means the seeded memory is fully " +
         "queryable. Ingestion is automatic and background — if not synced, it is in progress; " +
         "nothing to run.",
       inputSchema: {},
       annotations: READ_ONLY_ANNOTATIONS,
       handler: async () => {
         try {
-          return ok(await syncStatus(client, bankId, opts.repoDir ?? process.cwd()));
+          return ok(await syncStatus(client, bankId, opts.repoDir ?? process.cwd(), pagesEnabled));
         } catch (e) {
           return err(e);
         }
@@ -378,9 +387,9 @@ export function buildPageTools(
       description:
         "Deep memory reasoning: an agentic synthesis over this project's FULL memory (git " +
         "decisions, past sessions, ingested knowledge) that answers WHY questions — the past " +
-        "decision and exact rule/values that explain a behavior, bug, or convention. Slower than " +
-        "hindsight_search_pages (several seconds): reach for it when pages are too " +
-        "shallow and you need the root cause or the decided literals. When the answer informs " +
+        "decision and exact rule/values that explain a behavior, bug, or convention. " +
+        (pagesEnabled ? "Slower than hindsight_search_pages (several seconds): reach for it when pages are too shallow and you need the root cause or the decided literals. " : "") +
+        "When the answer informs " +
         'your reply, credit it visibly with a blockquote header: "> 🧠 **From Hindsight memory** — <summary>".' +
         (opts.reflectIncludeSources ? SOURCES_NOTE : ""),
       inputSchema: { query: z.string().describe("the question to reason over memory about") },
@@ -501,6 +510,10 @@ export function buildPageTools(
   ];
   // The codebase survey (HINDSIGHT_DISABLE_HOOKS) is the plugin's own run, and saving what it
   // learned with hindsight_ingest_document is its whole job, so it keeps the write tools.
-  if (opts.writeTools !== false || process.env.HINDSIGHT_DISABLE_HOOKS) return tools;
-  return tools.filter((t) => !WRITE_TOOL_NAMES.has(t.name));
+  const writeTools = opts.writeTools !== false || !!process.env.HINDSIGHT_DISABLE_HOOKS;
+  if (pagesEnabled && writeTools) return tools;
+  return tools.filter(({ name }) => {
+    if (!writeTools && WRITE_TOOL_NAMES.has(name)) return false;
+    return pagesEnabled || !PAGE_TOOL_NAMES[name];
+  });
 }

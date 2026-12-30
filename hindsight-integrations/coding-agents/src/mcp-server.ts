@@ -56,6 +56,7 @@ export function selectTools(
     reflectIncludeSources: cfg.reflectIncludeSources,
     toolGuideExtra: cfg.toolGuideExtra,
     writeTools: cfg.writeTools,
+    pagesEnabled: cfg.pagesEnabled,
     stampFor: () => buildRetainStamp(cfg, { directory: cwd, harness, bankId }),
   });
 }

@@ -33,6 +33,11 @@ afterEach(() => {
 });
 
 describe("syncStatus", () => {
+  it("does not require or fetch pages when disabled", async () => {
+    const client = stubClient({ gitIds: ["gitlog:repo"], listPages: () => { throw new Error("unexpected page request"); } });
+    expect((await syncStatus(client, "bank-1", undefined, false)).synced).toBe(true);
+  });
+
   it("synced: gitlog doc present + pages exist + zero active ops (no repoDir: any gitlog: doc counts)", async () => {
     const client = stubClient({ gitIds: ["gitlog:whatever-repo"] });
     const s = await syncStatus(client, "bank-1");

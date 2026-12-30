@@ -58,6 +58,8 @@ export const DEFAULT_DAEMON_PROFILE = "coding-agent";
 export interface RawConfig {
   /** Install and refresh companion skills. Global or per harness, never per project. */
   installSkills?: boolean;
+  /** Enable page tools, seeding and context injection (default true). */
+  pagesEnabled?: boolean;
   /** Where memory lives. All three modes speak the same HTTP API; they differ only in who runs it:
    *   "cloud"       — Hindsight Cloud (the default `apiUrl`)
    *   "self-hosted" — a Hindsight server you run; set `apiUrl` to it
@@ -439,6 +441,7 @@ export interface RawConfig {
 /** Fully-resolved config: every field present. */
 export interface Config {
   installSkills: boolean;
+  pagesEnabled: boolean;
   serverMode: "cloud" | "self-hosted" | "daemon";
   /** The EFFECTIVE base URL. In daemon mode this is already 127.0.0.1:{apiPort}, so every caller
    *  that builds a client keeps working without knowing which mode is active. */
@@ -848,6 +851,7 @@ function resolveAutoInject(raw: RawConfig): AutoInject {
     );
     return "reflect";
   }
+  if (raw.pagesEnabled === false && raw.autoInject === "pages") return "none";
   if (AUTO_INJECT_MODES.includes(raw.autoInject as AutoInject)) return raw.autoInject as AutoInject;
   // An unknown mode (a typo, or "live", the name "thoughts" had before release) is said, not dropped
   // silently: the user would otherwise lose the mode they asked for without a word.
@@ -950,6 +954,7 @@ export function resolveConfig(raw: RawConfig = {}): Config {
         ? raw.displayInjection
         : "off",
     installSkills: raw.installSkills !== false,
+    pagesEnabled: raw.pagesEnabled !== false,
     writeTools: raw.writeTools !== false,
     pageSearchLimit: raw.pageSearchLimit || DEFAULT_PAGE_SEARCH_LIMIT,
     pageSearchMinScores: resolvePageSearchMinScores(raw.pageSearchMinScores),
@@ -966,7 +971,9 @@ export function resolveConfig(raw: RawConfig = {}): Config {
       typeof raw.toolGuideExtra === "string" && raw.toolGuideExtra.trim()
         ? raw.toolGuideExtra
         : undefined,
-    sessionContext: parseSessionContext(raw.sessionContext),
+    sessionContext: parseSessionContext(raw.sessionContext).filter(
+      (entry) => raw.pagesEnabled !== false || entry.kind !== "page"
+    ),
     toolGuideMoments:
       typeof raw.toolGuideMoments === "string" && raw.toolGuideMoments.trim()
         ? raw.toolGuideMoments

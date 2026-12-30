@@ -1023,6 +1023,7 @@ export class HindsightClient {
   async configureBank(
     opts: {
       reset?: boolean;
+      pagesEnabled?: boolean;
       pageTrigger?: PageTrigger;
       /** Which pages to seed and with what query — see RawConfig.pages. */
       pages?: PagesConfig;
@@ -1040,7 +1041,7 @@ export class HindsightClient {
       this.log(`[bank] reset ${this.bank}`);
     }
     await this.configureBankSettings(opts);
-    await this.seedPages(opts.pageTrigger, opts.pages, opts.customPages);
+    if (opts.pagesEnabled !== false) await this.seedPages(opts.pageTrigger, opts.pages, opts.customPages);
   }
 
   /** The config half of `configureBank` (missions, retain strategies, entity labels), without

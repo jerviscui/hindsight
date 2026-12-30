@@ -42,7 +42,7 @@ const client = new HindsightClient({
   observationScopes: cfg.observationScopes,
 });
 
-syncStatus(client, FINAL_BANK!, REPO)
+syncStatus(client, FINAL_BANK!, REPO, cfg.pagesEnabled)
   .then((s) => console.log(JSON.stringify(s)))
   .catch((e) => {
     console.error("status failed:", (e as Error).message || e);

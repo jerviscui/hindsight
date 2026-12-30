@@ -421,10 +421,10 @@ export async function buildSessionStartContext(args: {
         }
       );
     // A directory with no git history gets its pages here too (#5982): they are written from the
-    // bank's memories, not from git, so only `autoSeed: false` (which also stops deepen) skips them.
+    // bank's memories, not from git.
     // Only once the settings went through: a server that just timed out on them would otherwise
     // make the session start wait out a second timeout for nothing.
-    if (configured && cfg.autoSeed !== false) {
+    if (configured && cfg.autoSeed !== false && cfg.pagesEnabled) {
       // Best-effort, like the settings above.
       await client.seedPages?.(buildPageTrigger(cfg), cfg.pages, cfg.customPages).catch(() => {});
     }
@@ -436,7 +436,7 @@ export async function buildSessionStartContext(args: {
   let additionalContext = LIVE_DECLARATION;
   let pages: PageRef[] = [];
   if (!isLive(cfg, harness)) {
-    if (!noAnswer) {
+    if (cfg.pagesEnabled && !noAnswer) {
       try {
         pages = parsePageList(await client.listPages({ timeoutMs: cfg.injectTimeoutMs }));
       } catch (e) {
@@ -447,7 +447,7 @@ export async function buildSessionStartContext(args: {
         /* fail-open preamble */
       }
     }
-    additionalContext = buildPagesPreamble(pages, toolGuideOpts(cfg));
+    additionalContext = cfg.pagesEnabled ? buildPagesPreamble(pages, toolGuideOpts(cfg)) : "";
     if (!noAnswer && client.getPage && client.getMentalModel) {
       const pinned = await loadSessionContext(
         {
@@ -457,7 +457,7 @@ export async function buildSessionStartContext(args: {
         cfg.sessionContext,
         harness
       );
-      if (pinned) additionalContext += `\n\n${pinned}`;
+      if (pinned) additionalContext = additionalContext ? additionalContext + "\n\n" + pinned : pinned;
     }
   }
   // An empty page roster is NOT an empty bank: a bank with memories and no pages still answers a

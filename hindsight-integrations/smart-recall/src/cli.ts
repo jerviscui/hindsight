@@ -5,9 +5,9 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { manage } from './installer';
 
-const usage = 'hindsight-smart-recall install <omp|codex|all> [--yes]\n' +
-  'hindsight-smart-recall uninstall <omp|codex|all>\n' +
-  'hindsight-smart-recall status [omp|codex|all]\n' +
+const usage = 'hindsight-smart-recall install <omp|codex|antigravity-cli|all> [--yes]\n' +
+  'hindsight-smart-recall uninstall <omp|codex|antigravity-cli|all>\n' +
+  'hindsight-smart-recall status [omp|codex|antigravity-cli|all]\n' +
   'hindsight-smart-recall update';
 
 async function main(args: string[]) {
@@ -15,7 +15,7 @@ async function main(args: string[]) {
   const [action, target, extra] = args.filter(arg => arg !== '--yes');
   if (!action || action === '--help' || action === '-h') return usage;
   if ((action !== 'install' && action !== 'uninstall' && action !== 'update' && action !== 'status') ||
-      (target !== undefined && target !== 'omp' && target !== 'codex' && target !== 'all') ||
+      (target !== undefined && target !== 'omp' && target !== 'codex' && target !== 'antigravity-cli' && target !== 'all') ||
       ((action === 'install' || action === 'uninstall') && !target) ||
       (action === 'update' && target) || (yes && action !== 'install') || extra) throw new Error(usage);
   return manage({

@@ -1,50 +1,19 @@
-import { Readable } from "node:stream";
+import { invokeHook } from './hook-test-util';
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { injectionNotice } from "../../coding-agents/src/core/injection-display";
 
 const { run, reset } = vi.hoisted(() => ({ run: vi.fn(), reset: vi.fn() }));
 vi.mock("./engine", () => ({ run, reset }));
 
-const stdinDescriptor = Object.getOwnPropertyDescriptor(process, "stdin");
-
-function stdinFrom(text: string): Readable {
-  const stream = new Readable({ read() {} });
-  stream.push(text);
-  stream.push(null);
-  return stream;
-}
-
 async function runHook(result: Record<string, unknown>, event: Record<string, unknown> = {}) {
   run.mockResolvedValueOnce(result);
-  const writes: string[] = [];
-  Object.defineProperty(process, "stdin", {
-    configurable: true,
-    value: stdinFrom(
-      JSON.stringify({
-        session_id: "session-1",
-        hook_event_name: "UserPromptSubmit",
-        prompt: "recall: deploy",
-        cwd: "/repo",
-        ...event,
-      })
-    ),
+  return invokeHook(() => import('./codex-hook'), {
+    session_id: 'session-1',
+    hook_event_name: 'UserPromptSubmit',
+    prompt: 'recall: deploy',
+    cwd: '/repo',
+    ...event,
   });
-  const write = vi.spyOn(process.stdout, "write").mockImplementation(((
-    chunk: string | Uint8Array
-  ) => {
-    writes.push(String(chunk));
-    return true;
-  }) as typeof process.stdout.write);
-  try {
-    vi.resetModules();
-    // The hook is a top-level stdin-reading script, so each case needs a fresh module graph.
-    await import("./codex-hook");
-  } finally {
-    write.mockRestore();
-    if (stdinDescriptor) Object.defineProperty(process, "stdin", stdinDescriptor);
-    else Reflect.deleteProperty(process, "stdin");
-  }
-  return JSON.parse(writes.join(""));
 }
 
 afterEach(() => {

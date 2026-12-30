@@ -6,7 +6,7 @@
   "bin": { "hindsight-smart-recall": "dist/cli.js" },
   "files": ["dist", "smart-recall.example.json"],
   "scripts": {
-    "build": "tsup src/omp.ts src/codex-hook.ts src/cli.ts --target node18 --format esm --no-splitting",
+    "build": "tsup src/omp.ts src/codex-hook.ts src/antigravity-hook.ts src/antigravity-status.ts src/cli.ts --target node18 --format esm --no-splitting",
     "prepack": "npm run build",
     "check": "tsc --noEmit",
     "test": "vitest run src"

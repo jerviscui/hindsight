@@ -8,6 +8,9 @@
     },
     "codex": {
       "injectionMode": "auto"
+    },
+    "antigravity-cli": {
+      "injectionMode": "auto"
     }
   }
 }

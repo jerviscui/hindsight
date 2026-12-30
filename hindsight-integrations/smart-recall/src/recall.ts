@@ -13,6 +13,7 @@ import { HindsightClient, localIsoTimestamp } from "../../coding-agents/src/core
 import { commandHeaders } from "../../coding-agents/src/core/header-command";
 import { resolveRecallTags } from "../../coding-agents/src/core/retain-stamp";
 import { sessionRootDir } from "../../coding-agents/src/core/session-cache";
+import type { Host } from "./settings";
 
 /** The public memory shape approved context may carry. Server-private fields stay out. */
 export interface Hit {
@@ -32,7 +33,7 @@ interface Workspace {
  * root. Returns undefined whenever memory is off for this host/directory.
  */
 function resolveWorkspace(
-  host: "omp" | "codex",
+  host: Host,
   cwd: string,
   sessionRoot: string
 ): Workspace | undefined {
@@ -104,7 +105,7 @@ function toHit(raw: unknown): Hit | undefined {
  * resolved safely (e.g. its project value is missing).
  */
 export function connect(
-  host: "omp" | "codex",
+  host: Host,
   sessionId: string,
   cwd: string
 ): {

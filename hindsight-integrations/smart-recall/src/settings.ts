@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-export type Host = 'omp' | 'codex';
+export type Host = 'omp' | 'codex' | 'antigravity-cli';
 const modes = ['confirm', 'auto', 'manual'] as const;
 export type Mode = (typeof modes)[number];
 export interface Settings {
